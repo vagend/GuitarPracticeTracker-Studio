@@ -23,5 +23,7 @@
 
 ## Working rules
 - The user verifies by playing guitar through the real interface; say what you could and couldn't test.
+- Mockups show every control the real screen has (all modes, settings, buttons), even ones that can't work in a mockup. Never leave a control out or grey it out.
+- Pushing to `test` is fine anytime (it only builds the separate Test app). Never push to `main` (the public app users update from) without the user's go-ahead.
 - Tell the user when you make an assumption they didn't ask for.
 - Free tab editing for users without Guitar Pro: TuxGuitar (separate app, LGPL); it can't be embedded in Studio.
