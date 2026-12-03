@@ -7,6 +7,13 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.1', 'Dec 3, 2026', [
+    'Fretboard Trainer: new Scales tab. 12 scales in any key, on the whole neck (pick the strings) or in boxes and 3-notes-per-string positions. Show them, name the notes, find them, or play them on your guitar.',
+    'Fretboard Trainer: Scale finder (click notes on the neck to see which keys and scales they fit) and Chord finder (pick a key, then click its chords to see their shapes on the neck).',
+    'Fretboard Trainer: Notes can stick to one key, and the notes you find hardest come up more often.',
+    'Fretboard Trainer: Settings \u2192 Instrument picks 6, 7 or 8-string guitar, or 4 or 5-string bass.',
+    'When an update is ready, Studio shows what\u2019s new in it. You can update now, wait, or skip that build.'
+  ]],
   ['0.9.0', 'Nov 25, 2026', [
     'The metronome now plays in Studio\u2019s audio engine: through your audio interface, on the same clock as your guitar.',
     'Hear the tab: Studio plays the exercise\u2019s tab along with the metronome, at the tempo it\u2019s playing, while the tab window is open.',
@@ -135,7 +142,7 @@ window.STUDIO_CHANGES = [
     '.fxfoot button{font-size:13px}';
 
   var st = { plugin: '', muted: true, message: '', device: '', build: 0 };
-  var upd = { state: '', build: 0, error: '' };
+  var upd = { state: '', build: 0, error: '', notes: '' };
   // Lets the Fretboard Trainer (an iframe on this page) show and use the same guitar mute.
   var studioMuteListeners = [];
   window.studioGuitarMute = {
@@ -203,7 +210,45 @@ window.STUDIO_CHANGES = [
     fetch('local-build.txt').then(function (r) { return r.ok ? r.text() : ''; })
       .then(function (t) { builtHere = String(t || '').trim().slice(0, 40); done(); }, done);
   }
+  // What's new in the offered build: its changes list (published next to it as whatsnew.json),
+  // minus what this copy already lists.
+  function newChanges() {
+    var list = []; try { list = JSON.parse(upd.notes || '[]'); } catch (e) { list = []; }
+    if (!Array.isArray(list)) return [];
+    var have = {};
+    (window.STUDIO_CHANGES || []).forEach(function (c) { (c[2] || []).forEach(function (i) { have[i] = 1; }); });
+    return list.map(function (c) { return [c[0], c[1], (c[2] || []).filter(function (i) { return !have[i]; })]; })
+      .filter(function (c) { return c[2].length; });
+  }
+  function skipped() { try { return +localStorage.getItem('studio.skipBuild') || 0; } catch (e) { return 0; } }
+  var updDlg = null;
+  function showUpdateDialog(open) {
+    if (updDlg) { try { updDlg.close(); } catch (e) {} }
+    var ch = newChanges(), d = document.createElement('dialog'); d.className = 'askdlg'; updDlg = d;
+    d.style.maxWidth = '560px';
+    d.innerHTML = '<h2>Studio build ' + upd.build + ' is available</h2>' +
+      '<p class="sub" style="margin:0">You have ' + (st.build ? 'build ' + st.build : 'a build made on this computer') + '. Updating restarts Studio. You can keep using this build: Settings → What’s new → Check for updates offers it again any time.</p>' +
+      '<div class="chlog" id="updList" style="max-height:46vh;overflow:auto;margin-top:10px"' + (open ? '' : ' hidden') + '>' +
+      (ch.length ? ch.map(function (c) { return '<h3>Version ' + esc(c[0]) + '<small>' + esc(c[1] || '') + '</small></h3><ul>' + c[2].map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul>'; }).join('')
+                 : '<p class="sub">This build didn’t come with a list of changes.</p>') + '</div>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap">' +
+      '<button data-a="new" style="margin-right:auto">' + (open ? 'Hide what’s new' : 'What’s new') + '</button>' +
+      '<button data-a="skip">Skip this build</button><button data-a="later">Not now</button><button data-a="update" class="primary">Update now</button></div>';
+    d.querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () {
+        var a = b.getAttribute('data-a');
+        if (a === 'new') { var l = d.querySelector('#updList'); l.hidden = !l.hidden; b.textContent = l.hidden ? 'What’s new' : 'Hide what’s new'; return; }
+        if (a === 'skip') { try { localStorage.setItem('studio.skipBuild', String(upd.build)); } catch (e) {} }
+        d.close();
+        if (a === 'update') send('update');
+      };
+    });
+    d.addEventListener('close', function () { d.remove(); if (updDlg === d) updDlg = null; });
+    document.body.appendChild(d); d.showModal(); d.querySelector('[data-a="later"]').focus();
+  }
   function renderUpdate() {
+    var nb = el('stUpdNew');
+    if (nb) nb.hidden = upd.state !== 'available';
     var t = el('stUpd'), b = el('stUpdBtn'); if (!t || !b) return;
     var cur = st.build ? 'Build ' + st.build : 'Built on this computer' + (builtHere ? ' (' + builtHere + ')' : '');
     b.disabled = upd.state === 'checking' || upd.state === 'downloading' || !st.build;
@@ -357,7 +402,7 @@ window.STUDIO_CHANGES = [
       if (about) {
         var ur = document.createElement('div');
         ur.className = 'row'; ur.style.cssText = 'gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px';
-        ur.innerHTML = '<button id="stUpdBtn">Check for updates</button><span class="sub" id="stUpd"></span>';
+        ur.innerHTML = '<button id="stUpdBtn">Check for updates</button><button id="stUpdNew" hidden>What\u2019s new in it</button><span class="sub" id="stUpd"></span>';
         var ah2 = about.querySelector('h2');
         about.insertBefore(ur, ah2 ? ah2.nextSibling : about.firstChild);
       }
@@ -382,7 +427,8 @@ window.STUDIO_CHANGES = [
       el('pvAuto').onchange = function (e) { st.autoUpdate = e.target.checked; send('autoUpdate', { on: e.target.checked }); };
       el('stAudio').onclick = function () { send('audio'); };
       el('stScan').onclick = function () { send('scan'); };
-      el('stUpdBtn').onclick = function () { if (upd.state === 'available') send('update'); else send('checkUpdate'); };
+      el('stUpdBtn').onclick = function () { if (upd.state === 'available') showUpdateDialog(false); else send('checkUpdate'); };
+      el('stUpdNew').onclick = function () { showUpdateDialog(true); };
     }
 
     if (backend) {
@@ -410,10 +456,11 @@ window.STUDIO_CHANGES = [
         if (pick.open) renderList();
       });
       backend.addEventListener('studioUpdate', function (u) {
-        upd = { state: u.state || '', build: +u.build || upd.build, error: u.error || '' };
+        var asked = upd.state === 'checking';   // Check for updates was pressed (not the check at startup)
+        upd = { state: u.state || '', build: +u.build || upd.build, error: u.error || '', notes: u.notes || upd.notes || '' };
         renderUpdate();
-        if (upd.state === 'available' && typeof window.toast === 'function')
-          window.toast('Studio build ' + upd.build + ' is available', 'Update', function () { send('update'); });
+        // Offer it, unless it's a build you chose to skip (asking with Check for updates still shows it).
+        if (upd.state === 'available' && (asked || upd.build > skipped())) showUpdateDialog(false);
       });
       backend.addEventListener('studioInput', function (m) {
         for (var k in inputListeners) { try { inputListeners[k](m.sr, m.d); } catch (e) {} }

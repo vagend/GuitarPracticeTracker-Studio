@@ -755,7 +755,7 @@ private:
 
     //==============================================================================
     // Updates: the page shows "Update to build N" when GitHub has a newer build.
-    void sendUpdate (const juce::String& state, int build = 0, const juce::String& error = {})
+    void sendUpdate (const juce::String& state, int build = 0, const juce::String& error = {}, const juce::String& notes = {})
     {
         if (web == nullptr || ! web->ready)
             return;
@@ -764,6 +764,7 @@ private:
         obj->setProperty ("build", build);
         obj->setProperty ("current", STUDIO_BUILD);
         obj->setProperty ("error", error);
+        obj->setProperty ("notes", notes);   // the new build's What's new list (whatsnew.json), if any
         web->emitEventIfBrowserIsVisible ("studioUpdate", juce::var (obj));
     }
 
@@ -779,10 +780,16 @@ private:
         juce::Thread::launch ([safe = self, asked]
         {
             const int latest = latestReleaseBuild();
-            juce::MessageManager::callAsync ([safe, asked, latest]
+            juce::String notes;
+            if (latest > STUDIO_BUILD)
+                if (auto in = openDownload ("whatsnew.json", 10000))
+                    notes = in->readEntireStreamAsString();
+            if (! notes.trimStart().startsWithChar ('['))
+                notes = {};   // missing (an older release) or an error page
+            juce::MessageManager::callAsync ([safe, asked, latest, notes]
             {
                 if (safe == nullptr) return;
-                if (latest > STUDIO_BUILD)  safe->sendUpdate ("available", latest);
+                if (latest > STUDIO_BUILD)  safe->sendUpdate ("available", latest, {}, notes);
                 else if (asked)           safe->sendUpdate (latest > 0 ? "none" : "failed", latest,
                                                               latest > 0 ? juce::String() : "Couldn't reach GitHub.");
             });

@@ -176,6 +176,17 @@ jobs:
           merge-multiple: true
           path: out
 
+      # What's new for the dialog Studio shows when it offers this build: the list in web/studio.js
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: web/studio.js
+          sparse-checkout-cone-mode: false
+          path: src
+      - name: What's new list
+        run: |
+          node -e "const s=require('fs').readFileSync('src/web/studio.js','utf8'),a=s.indexOf('[',s.indexOf('window.STUDIO_CHANGES')),b=s.indexOf('\n];',a)+2;process.stdout.write(JSON.stringify(eval(s.slice(a,b))))" > whatsnew.json
+          head -c 300 whatsnew.json; echo
+
       # The release is updated in place, never deleted first: if GitHub fails partway (an outage),
       # the previous build stays up. BUILD.txt goes last, so Studio only offers the build once its files are there.
       - name: Publish "Latest build"
@@ -202,11 +213,12 @@ jobs:
           files="out/GuitarPracticeStudio-setup.exe out/GuitarPracticeStudio-mac.dmg out/GuitarPracticeStudio-mac.zip"
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest $files --clobber
+            gh release upload latest whatsnew.json --clobber
             gh release upload latest out/BUILD.txt --clobber
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit latest --title "$title" --notes-file notes.md --latest
           else
-            gh release create latest $files out/BUILD.txt --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --latest
+            gh release create latest $files whatsnew.json out/BUILD.txt --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --latest
           fi
 
   release-test:
@@ -220,6 +232,17 @@ jobs:
           pattern: studio-*
           merge-multiple: true
           path: out
+
+      # What's new for the dialog Studio shows when it offers this build: the list in web/studio.js
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: web/studio.js
+          sparse-checkout-cone-mode: false
+          path: src
+      - name: What's new list
+        run: |
+          node -e "const s=require('fs').readFileSync('src/web/studio.js','utf8'),a=s.indexOf('[',s.indexOf('window.STUDIO_CHANGES')),b=s.indexOf('\n];',a)+2;process.stdout.write(JSON.stringify(eval(s.slice(a,b))))" > whatsnew.json
+          head -c 300 whatsnew.json; echo
 
       # Updated in place like the public release (see above). A Windows-only build takes the Mac files
       # off, so a Mac file from an older full build is never left next to a newer Windows one.
@@ -251,9 +274,10 @@ jobs:
               gh release delete-asset test-build GuitarPracticeStudioTest-mac.dmg --yes 2>/dev/null || true
               gh release delete-asset test-build GuitarPracticeStudioTest-mac.zip --yes 2>/dev/null || true
             fi
+            gh release upload test-build whatsnew.json --clobber
             gh release upload test-build out/BUILD.txt --clobber
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/test-build" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit test-build --title "$title" --notes-file notes.md --prerelease --latest=false
           else
-            gh release create test-build $files out/BUILD.txt --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --prerelease --latest=false
+            gh release create test-build $files whatsnew.json out/BUILD.txt --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --prerelease --latest=false
           fi
