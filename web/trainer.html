@@ -147,6 +147,7 @@ table.sp{border-collapse:collapse;width:100%;font-size:14px}table.sp th,table.sp
 <label>Labels <select id="slab"><option value="deg">Degrees</option><option value="note">Note names</option><option value="none">None</option></select></label>
 <label id="sfkl" hidden>Find <select id="sfk"><option value="shape">The whole shape</option><option value="one">One degree</option></select></label>
 <span class="row" id="sstrs" hidden></span>
+<label id="snfl" hidden>Frets 0–<select id="snf" class="nf"><option>12</option><option>15</option><option>22</option><option>24</option></select></label>
 </div>
 </div>
 
@@ -154,6 +155,7 @@ table.sp{border-collapse:collapse;width:100%;font-size:14px}table.sp th,table.sp
 <div class="row"><span class="sub" style="margin:0">Click notes on the neck to add or remove them. Click a match to see the whole scale.</span><span style="flex:1"></span>
 <label>Root <select id="froot"></select></label>
 <label>Labels <select id="flab"><option value="deg">Degrees</option><option value="note">Note names</option></select></label>
+<label>Frets 0–<select id="fnf" class="nf"><option>12</option><option>15</option><option>22</option><option>24</option></select></label>
 <button id="fclear">Clear</button></div>
 </div>
 
@@ -164,6 +166,7 @@ table.sp{border-collapse:collapse;width:100%;font-size:14px}table.sp th,table.sp
 <label>Chords <select id="ctype"><option value="3">Triads</option><option value="4">Seventh chords</option></select></label>
 <label>Labels <select id="clab"><option value="deg">Chord tones (R 3 5)</option><option value="note">Note names</option></select></label>
 <label>Show <select id="cshow"><option value="shape">Just the shapes</option><option value="all">Shapes + all chord tones (faint)</option></select></label>
+<label>Frets 0–<select id="cnf" class="nf"><option>12</option><option>15</option><option>22</option><option>24</option></select></label>
 <span style="flex:1"></span><button id="cclear">Clear</button></div>
 <p class="sub" style="margin:10px 0 6px">Click chords to put them on the neck.</p>
 <div class="row clist" id="clist"></div>
@@ -436,7 +439,7 @@ addEventListener('keydown',e=>{
 // ---- microphone listening ----
 // ---- settings ----
 const SH=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],FLT=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
-const DEF={devId:'',chan:'mix',boost:1,gate:8,tol:40,hold:4,a4:440,flat:0,tone:0,dur:1.5,strict:1,speak:0,voice:'',rate:1,toneVol:0.7,voiceVol:1,strs:[0,1,2,3,4,5],maxF:12,nkey:'all',tab:'notes',sm:'show',skey:'10',sscale:'0',spos:'0',slab:'deg',sfk:'shape',flab:'deg',ckey:'8',cscale:'3',ctype:'3',clab:'deg',cshow:'shape',gmode:'free',gdur:10,say:{A:'ahe',B:'bee',C:'see',D:'dee',E:'e',F:'eff',G:'gee'}};
+const DEF={devId:'',chan:'mix',boost:1,gate:8,tol:40,hold:4,a4:440,flat:0,tone:0,dur:1.5,strict:1,speak:0,voice:'',rate:1,toneVol:0.7,voiceVol:1,strs:[0,1,2,3,4,5],maxF:12,nf:'15',nkey:'all',tab:'notes',sm:'show',skey:'10',sscale:'0',spos:'0',slab:'deg',sfk:'shape',flab:'deg',ckey:'8',cscale:'3',ctype:'3',clab:'deg',cshow:'shape',gmode:'free',gdur:10,say:{A:'ahe',B:'bee',C:'see',D:'dee',E:'e',F:'eff',G:'gee'}};
 let GI=null;try{GI=window.parent!==window&&window.parent.studioGuitarInput||null}catch(e){}
 let S=Object.assign({},DEF),FL={},src=null,gainN=null,split=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem('fbset')||'{}'))}catch(e){}
@@ -742,12 +745,12 @@ let gTimer=null,runT0=0,games=[];
 try{games=JSON.parse(localStorage.getItem('fbgames')||'[]')}catch(e){}
 const MN={name:'Name the note',find:'Find the note',listen:'Play the note'},STRN=['High E','B','G','D','A','Low E'];
 const cKey=c=>c.key!=null?c.key:(c.acc?'all':'nat');
-function cfgLabel(c){if(c.t=='scales')return 'Scales '+c.sm+' · '+(c.dur?c.dur+' min':'free')+' · '+c.name+' · '+c.pos;
+function cfgLabel(c){if(c.t=='scales')return 'Scales '+c.sm+' · '+(c.dur?c.dur+' min':'free')+' · '+c.name+' · '+c.pos+(c.pos=='Whole neck'?' · frets 0–'+(c.nf||15):'');
   return (MN[c.m]||'Tuner')+' · '+(c.dur?c.dur+' min':'free')+' · '+(c.strs.length==6?'all strings':c.strs.slice().sort((a,b)=>b-a).map(i=>STRN[i]).join(', '))+' · frets 0–'+c.maxF+(cKey(c)=='all'?'':cKey(c)=='nat'?' · no sharps/flats':' · '+(KEYS[+cKey(c)]||['?'])[0]+' major')}
-function cfgKey(c){if(c.t=='scales')return ['s',c.sm,c.dur,c.name,c.pos,c.sm=='find'?c.fk:'',c.pos=='Whole neck'?c.strs.slice().sort().join(''):''].join('|');
+function cfgKey(c){if(c.t=='scales')return ['s',c.sm,c.dur,c.name,c.pos,c.sm=='find'?c.fk:'',c.pos=='Whole neck'?c.strs.slice().sort().join('')+'/'+(c.nf||15):''].join('|');
   return [c.m,c.dur,c.strs.slice().sort((a,b)=>a-b).join(''),c.maxF,cKey(c)].join('|')}
 function curCfg(){const dur=S.gmode=='timed'?+S.gdur:0;
-  if(tab=='scales')return{t:'scales',sm,dur,name:sTitle(),pos:posName(),fk:$('sfk').value,strs:[...active]};
+  if(tab=='scales')return{t:'scales',sm,dur,name:sTitle(),pos:posName(),fk:$('sfk').value,strs:[...active],nf:nf()};
   return{m:mode,dur,strs:[...active],maxF,key:String(S.nkey)}}
 function fmtClock(ms,up){const s=Math.max(0,up?Math.floor(ms/1000):Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function setRunUI(){
@@ -756,7 +759,7 @@ function setRunUI(){
   $('gmode').disabled=running;$('gdur').disabled=running;
   $('gdurl').style.display=S.gmode=='timed'?'':'none';
   const lock=!!game;
-  $('maxf').disabled=lock;$('nkey').disabled=lock;['skey','sscale','spos','sfk'].forEach(i=>$(i).disabled=lock);
+  $('maxf').disabled=lock;$('nkey').disabled=lock;['skey','sscale','spos','sfk','snf'].forEach(i=>$(i).disabled=lock);
   document.querySelectorAll('#strs button,#sstrs button,#tabs button,#smodes button,#modes button').forEach(b=>{b.disabled=lock});
 }
 function gTick(){
@@ -923,6 +926,7 @@ const SC=[
  ['Locrian',[0,1,3,5,6,8,10],'1 ♭2 ♭3 4 ♭5 ♭6 ♭7']
 ].map(([n,i,d])=>({n,i,d:d.split(' ')}));
 let sm=['show','name','find','play'].includes(S.sm)?S.sm:'show',shape=[],sWin=[0,15],sq=null,found=new Set(),pseq=[],pi=0,sLocked=false,sTried=false;
+const NFV=[12,15,22,24],nf=()=>NFV.includes(+S.nf)?+S.nf:15;
 const scl=()=>SC[+$('sscale').value]||SC[0],skK=()=>KEYS[+$('skey').value]||KEYS[10];
 const sTitle=()=>skK()[0]+' '+scl().n.toLowerCase(),posName=()=>($('spos').selectedOptions[0]||{}).textContent||'';
 function posList(){const s=scl();if(s.i.length==7)return s.i.map((_,j)=>'3 notes per string · '+(j+1));return [1,2,3,4,5].map(j=>'Box '+j)}
@@ -934,7 +938,7 @@ function build(){
   const s=scl(),r=skK()[1],P=$('spos').value,ints=s.n=='Blues'?[0,3,5,7,10]:s.i;
   const inS=(m,set)=>set.includes(((m-r)%12+12)%12),mk=(st,f)=>{const iv=((OPENM[st]+f-r)%12+12)%12,j=s.i.indexOf(iv);return{s:st,f,iv,deg:s.d[j],root:iv==0}};
   shape=[];
-  if(P=='w'){for(const st of active)for(let f=0;f<=15;f++)if(inS(OPENM[st]+f,s.i))shape.push(mk(st,f));sWin=[0,15];return}
+  if(P=='w'){for(const st of active)for(let f=0;f<=nf();f++)if(inS(OPENM[st]+f,s.i))shape.push(mk(st,f));sWin=[0,nf()];return}
   const nps=ints.length==7?3:2,rf=((r-4)%12+12)%12;let f0=rf+ints[+P];if(f0>12)f0-=12;
   const seq=[];for(let m=40+f0;seq.length<6*nps;m++)if(inS(m,ints))seq.push(m);
   seq.forEach((m,j)=>{const st=5-Math.floor(j/nps);shape.push(mk(st,m-OPENM[st]))});
@@ -975,7 +979,7 @@ function nextPos(){if(game||$('spos').value=='w'){sNext();return}
 function sNext(){
   build();found=new Set();sLocked=false;sTried=false;sq=null;pseq=[];pi=0;
   $('smodes').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m==sm));
-  $('sfkl').hidden=sm!='find';$('sstrs').hidden=$('spos').value!='w';$('slegend').hidden=sm!='show';$('scorerow').hidden=sm=='show';
+  $('sfkl').hidden=sm!='find';$('sstrs').hidden=$('snfl').hidden=$('spos').value!='w';$('slegend').hidden=sm!='show';$('scorerow').hidden=sm=='show';
   say('');$('sans').innerHTML='';$('hear').textContent='';$('hear').className='hear';
   const drill=sm!='show';
   disp('runbar',drill);disp('gres',drill);disp('mic',sm=='play');disp('hintb',0);disp('startmic',sm=='play'&&running);
@@ -1074,7 +1078,7 @@ function fRender(){const pcs=[...new Set(fsel.values())];
   const top=fres.slice(0,8);
   $('fres').innerHTML='<div class="fres">'+top.map((r,i)=>'<button data-i="'+i+'" class="'+(i==fpick?'on':'')+'"><span>'+rName(r)[0]+' '+SC[r.j].n.toLowerCase()+'</span><small>'+(r.extra.length?'also has '+r.extra.map(p=>fSpell(r,p)).join(' '):'exact match')+'</small></button>').join('')+'</div>'+(fres.length>8?'<p class="sub">'+(fres.length-8)+' more fit, with more notes you haven’t played.</p>':'');
   [...$('fres').querySelectorAll('button')].forEach(b=>b.onclick=()=>{fpick=+b.dataset.i;fRender();fDraw()})}
-function fDraw(){const r=fpick>=0?fres[fpick]:null,hi=15;drawBoard(0,hi);
+function fDraw(){const r=fpick>=0?fres[fpick]:null,hi=nf();drawBoard(0,hi);
   const lab=p=>{if(!r)return N[p];const iv=(p-r.r+12)%12,j=SC[r.j].i.indexOf(iv);return $('flab').value=='deg'?SC[r.j].d[j]:fSpell(r,p)};
   if(r)for(let s=0;s<6;s++)for(let f=0;f<=hi;f++){const p=pc(s,f);if(!fsel.has(s+':'+f)&&SC[r.j].i.includes((p-r.r+12)%12))dot(s,f,'var(--wood)',lab(p),{tc:'var(--mut)',ring:'var(--line)'})}
   fsel.forEach((p,k)=>{const[s,f]=k.split(':').map(Number);dot(s,f,'var(--acc)',lab(p),r&&p==r.r?{}:{fo:.45,tc:'var(--fg)'})});
@@ -1096,7 +1100,7 @@ function chords(){const s=SC[+$('cscale').value],k=KEYS[+$('ckey').value],n=+$('
 const TL=iv=>({0:'R',3:'♭3',4:'3',6:'♭5',7:'5',8:'♯5',9:'𝄫7',10:'♭7',11:'7'})[iv];
 // fallback for chord types with no standard shape (augmented): the most compact 4+ string grips
 function searchVoicings(c){const out=[],seen=new Set();
-  for(let w=0;w<=12;w++){const opts=[];
+  for(let w=0;w<=nf()-3;w++){const opts=[];
     for(let s=5;s>=0;s--){const o=[-1];for(let f=(w==0?0:w);f<=w+3;f++)if(f>=0&&c.pcs.includes((OPENM[s]+f)%12))o.push(f);if(w>0&&w<=2&&c.pcs.includes(OPENM[s]%12))o.push(0);opts.push([...new Set(o)])}
     const best=[];const rec=(i,cur)=>{if(i==6){
         const pl=cur.map((f,j)=>f>=0?j:-1).filter(j=>j>=0);if(pl.length<4)return;if(pl[pl.length-1]-pl[0]+1!=pl.length)return;
@@ -1122,11 +1126,12 @@ const X=null,SHAPES={
 function voicings(c){const q=(QUAL[c.ivs.slice(1).join(',')]||[])[1],T=SHAPES[q];if(!T)return searchVoicings(c).map(v=>({v,shape:''}));
   const out=[];
   T.forEach(([name,rs,off])=>{let r=((c.root-OPENM[rs])%12+12)%12;const lowOff=Math.min(...off.filter(o=>o!==null));if(r+lowOff<0)r+=12;
-    const v=[5,4,3,2,1,0].map((st,j)=>off[j]===null?-1:r+off[j]);
-    if(v.some(f=>f>15))return;
-    const pl=v.map((f,j)=>f>=0?(OPENM[5-j]+f)%12:null).filter(x=>x!==null);
-    if(!pl.every(p=>c.pcs.includes(p))||!c.pcs.every((p,ti)=>pl.includes(p)||ti==2))return;
-    out.push({v,shape:name.replace(/m$/,'')+' shape'})});
+    // each shape where it first fits, and again an octave up if the neck is long enough
+    for(const r2 of [r,r+12]){const v=[5,4,3,2,1,0].map((st,j)=>off[j]===null?-1:r2+off[j]);
+      if(v.some(f=>f>nf()))continue;
+      const pl=v.map((f,j)=>f>=0?(OPENM[5-j]+f)%12:null).filter(x=>x!==null);
+      if(!pl.every(p=>c.pcs.includes(p))||!c.pcs.every((p,ti)=>pl.includes(p)||ti==2))continue;
+      out.push({v,shape:name.replace(/m$/,'')+' shape'})}});
   return out.sort((a,b)=>Math.min(...a.v.filter(f=>f>=0))-Math.min(...b.v.filter(f=>f>=0)))}
 // chord diagram: strings low E..high e left to right (also when left-handed, like a chord chart)
 function boxSvg(v,col){const fr=v.filter(f=>f>0),mn=fr.length?Math.min(...fr):1,base=Math.max(...v)<=4?1:mn,W=120,H=110,x=j=>16+j*18,y=f=>26+(f-base+.5)*20;
@@ -1147,7 +1152,7 @@ function cRender(){const cs=chords();csel=csel.filter(d=>d<cs.length);
     return'<div class="box"><b>'+c.name+'</b><small>'+c.names.join(' ')+'</small>'+(vs.length?boxSvg(vs[cv[k]].v,CCOL[i%7])+(vs[cv[k]].shape?'<small style="margin:0 0 4px">'+vs[cv[k]].shape+'</small>':''):'<p class="sub">No shape found</p>')+
     '<div class="row"><button data-k="'+k+'" data-n="'+vs.length+'" data-s="-1" aria-label="Previous shape">‹</button><small style="margin:0">'+(vs.length?(cv[k]+1)+' / '+vs.length:'')+'</small><button data-k="'+k+'" data-n="'+vs.length+'" data-s="1" aria-label="Next shape">›</button></div></div>'}).join('')+'</div>':'';
   [...$('cbox').querySelectorAll('button')].forEach(b=>b.onclick=()=>{const n=+b.dataset.n;if(!n)return;cv[b.dataset.k]=((cv[b.dataset.k]||0)+ +b.dataset.s+n)%n;cRender();cDraw()})}
-function cDraw(){const hi=15;drawBoard(0,hi);
+function cDraw(){const hi=nf();drawBoard(0,hi);
   const cs=chords(),sel=csel.map(d=>cs[d]),V=sel.map(c=>(voicings(c)[cv[c.name]||0]||{v:[]}).v),all=$('cshow').value=='all';
   for(let s=0;s<6;s++)for(let f=0;f<=hi;f++){const p=pc(s,f);let hits=sel.map((c,i)=>[c,i]).filter(([c])=>c.pcs.includes(p));
     const inS=hits.filter(([c,i])=>V[i][5-s]===f);if(!all||inS.length)hits=inS;if(!hits.length)continue;
@@ -1174,6 +1179,8 @@ $('skey').innerHTML=KEYS.map((k,j)=>'<option value="'+j+'">'+k[0]+'</option>').j
 $('sscale').innerHTML=SC.map((s,j)=>'<option value="'+j+'">'+s.n+'</option>').join('');
 $('ckey').innerHTML=$('skey').innerHTML;
 $('cscale').innerHTML=S7.map(j=>'<option value="'+j+'">'+SC[j].n+'</option>').join('');
+document.querySelectorAll('select.nf').forEach(x=>{x.value=String(nf());x.onchange=()=>{S.nf=x.value;saveS();
+  document.querySelectorAll('select.nf').forEach(y=>y.value=x.value);if(tab=='sfind'){fsel.forEach((p,k)=>{if(+k.split(':')[1]>nf())fsel.delete(k)});fStart()}else if(tab=='cfind'){cv={};cStart()}else if(tab=='scales')next()}});
 const setSel=(id,v,d)=>{$(id).value=String(v);if($(id).value!==String(v)){$(id).value=String(d);S[id]=String(d)}};
 setSel('skey',S.skey,DEF.skey);setSel('sscale',S.sscale,DEF.sscale);fillPos();setSel('spos',S.spos,'0');
 ['slab','sfk','flab','ckey','cscale','ctype','clab','cshow'].forEach(i=>setSel(i,S[i],DEF[i]));
