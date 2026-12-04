@@ -185,7 +185,7 @@ table.sp{border-collapse:collapse;width:100%;font-size:14px}table.sp th,table.sp
 <div class="row" style="justify-content:space-between;align-items:flex-start"><div class="prompt" id="prompt"></div><button id="replay" style="display:none" title="Shortcut: R">🔊 Hear it again</button></div>
 <div class="hear" id="hear"></div>
 <div class="scroll" id="boardwrap"><svg id="fb" viewBox="0 0 880 244" role="img" aria-label="Guitar fretboard"></svg></div>
-<div class="legend" id="slegend" hidden><span><i style="background:var(--acc)"></i>Root</span><span><i style="background:var(--acc);opacity:.45"></i>Scale note</span><span><i style="background:var(--acc);opacity:.12"></i>Shaded frets: the position</span></div>
+<div class="legend" id="slegend" hidden><span><i style="background:var(--acc)"></i>Root</span><span><i style="background:var(--acc);opacity:.45"></i>Scale note</span><span><i style="background:var(--acc);opacity:.12"></i>Box: the position</span></div>
 <div id="fres" hidden></div>
 <div id="cbox" hidden></div>
 <div id="tuner" style="display:none;text-align:center">
@@ -967,7 +967,7 @@ function build(){
   seq.forEach((m,j)=>{const st=L-Math.floor(j/nps);shape.push(mk(st,m-OPENM[st]))});
   const lo=Math.min(...shape.map(n=>n.f)),hi=Math.max(...shape.map(n=>n.f));
   if(s.n=='Blues')for(let st=0;st<NSTR();st++)for(let f=lo;f<=hi;f++)if(((OPENM[st]+f-r)%12+12)%12==6)shape.push(mk(st,f));
-  sWin=[Math.max(0,lo-1),Math.max(lo-1,0)+Math.max(7,hi-lo+3)];
+  sWin=[0,Math.max(nf(),hi+1)];   // whole neck stays in view; sDraw boxes the position
 }
 const sName=n=>spell(n.deg,n.iv,skK());
 function lbl(n){const L=$('slab').value;return L=='deg'?n.deg:L=='note'?sName(n):''}
@@ -976,8 +976,8 @@ function addCells(lo,hi,strs,fn){for(const s of strs)for(let f=lo;f<=hi;f++){if(
   const r=el('rect',{x:f==0?10:X0+(f-lo-1)*FW,y:py(s)-SP/2,width:f==0?36:FW,height:SP,class:'cell'});r.addEventListener('click',()=>fn(s,f))}}
 function sDraw(){
   const [lo,hi]=sWin,P=$('spos').value;drawBoard(lo,hi);
-  if(P!='w'&&shape.length){const fs=shape.map(x=>x.f).filter(f=>f>0);if(fs.length){const a=Math.min(...fs),b=Math.max(...fs);
-    el('rect',{x:X0+(a-lo-1)*FW,y:Y0-14,width:(b-a+1)*FW,height:(NSTR()-1)*SP+28,fill:'var(--acc)','fill-opacity':.1,'pointer-events':'none'})}}
+  if(P!='w'&&shape.length){const fs=shape.map(x=>x.f),a=Math.min(...fs),b=Math.max(...fs),x0=a==0?10:X0+(a-lo-1)*FW,x1=X0+(b-lo)*FW;
+    el('rect',{x:x0-3,y:Y0-20,width:x1-x0+6,height:(NSTR()-1)*SP+40,rx:8,fill:'var(--acc)','fill-opacity':.1,stroke:'var(--acc)','stroke-width':3,'pointer-events':'none'})}
   const plain=n=>dot(n.s,n.f,'var(--acc)',lbl(n),n.root?{}:{fo:.45,tc:'var(--fg)'});
   const ring=n=>dot(n.s,n.f,'none','',{ring:'var(--line)'});
   const good=n=>dot(n.s,n.f,'var(--ok)',lbl(n)||'✓');
