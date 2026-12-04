@@ -12,6 +12,7 @@ window.STUDIO_CHANGES = [
     'Fretboard Trainer: Scale finder (click notes on the neck to see which keys and scales they fit) and Chord finder (pick a key, then click its chords to see their shapes on the neck).',
     'Fretboard Trainer: Notes can stick to one key, and the notes you find hardest come up more often.',
     'Fretboard Trainer: Settings \u2192 Instrument picks 6, 7 or 8-string guitar, or 4 or 5-string bass.',
+    'Fretboard Trainer: Settings \u2192 Tuning picks the same tunings as the Tuner (Drop D, half step down, open tunings, Drop A and more), or \u201cSame as the Tuner\u201d.',
     'When an update is ready, Studio shows what\u2019s new in it. You can update now, wait, or skip that build.'
   ]],
   ['0.9.0', 'Nov 25, 2026', [

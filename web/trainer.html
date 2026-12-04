@@ -100,7 +100,8 @@ table.sp{border-collapse:collapse;width:100%;font-size:14px}table.sp th,table.sp
 <div class="card" id="set" hidden>
 <p class="sub embnote">Audio input, boost, noise gate and A4 reference are in the app’s Settings.</p>
 <div class="grid">
-<label class="f"><span class="t">Instrument (standard tuning)</span><select id="inst"><option value="g6">Guitar, 6 strings (E A D G B E)</option><option value="g7">Guitar, 7 strings (B E A D G B E)</option><option value="g8">Guitar, 8 strings (F♯ B E A D G B E)</option><option value="b4">Bass, 4 strings (E A D G)</option><option value="b5">Bass, 5 strings (B E A D G)</option></select></label>
+<label class="f"><span class="t">Instrument</span><select id="inst"><option value="g6">Guitar, 6 strings (E A D G B E)</option><option value="g7">Guitar, 7 strings (B E A D G B E)</option><option value="g8">Guitar, 8 strings (F♯ B E A D G B E)</option><option value="b4">Bass, 4 strings (E A D G)</option><option value="b5">Bass, 5 strings (B E A D G)</option></select></label>
+<label class="f"><span class="t">Tuning</span><select id="tun"></select></label>
 <label class="f inp"><span class="t">Audio input</span><select id="dev" aria-label="Audio input"></select></label>
 <label class="f inp"><span class="t">Channel</span><select id="chan"><option value="mix">Mix (both inputs)</option><option value="0">Input 1 (left)</option><option value="1">Input 2 (right)</option></select></label>
 <label class="f inp"><span class="t">Input boost: <i id="bv"></i></span><input type="range" id="boost" min="1" max="20" step="0.5"></label>
@@ -223,10 +224,11 @@ table.sp{border-collapse:collapse;width:100%;font-size:14px}table.sp th,table.sp
 </div>
 </main>
 <script>
-addEventListener('storage',e=>{if(e.key=='gp.skin'&&e.newValue)document.documentElement.setAttribute('data-skin',e.newValue);
+addEventListener('storage',e=>{if(e.key=='gp.tuning'&&typeof S!='undefined'){try{fillTun();if(S.tun=='tuner')instChanged()}catch(x){}}
+  if(e.key=='gp.skin'&&e.newValue)document.documentElement.setAttribute('data-skin',e.newValue);
   // input settings changed in the app's Settings → Audio input
-  if(e.key=='fbset'&&typeof S!='undefined'){let n={};try{n=JSON.parse(e.newValue||'{}')}catch(x){}const dev=S.devId,oi=S.inst;
-    Object.keys(n).forEach(k=>{S[k]=n[k]});try{if(S.inst!=oi){$('inst').value=instK();instChanged()}syncUI();applyNames();buildNotes();renderStats()}catch(x){}if(gainN)gainN.gain.value=S.boost;route();
+  if(e.key=='fbset'&&typeof S!='undefined'){let n={};try{n=JSON.parse(e.newValue||'{}')}catch(x){}const dev=S.devId,oi=S.inst+'|'+S.tun;
+    Object.keys(n).forEach(k=>{S[k]=n[k]});try{if(S.inst+'|'+S.tun!=oi){$('inst').value=instK();fillTun();instChanged()}syncUI();applyNames();buildNotes();renderStats()}catch(x){}if(gainN)gainN.gain.value=S.boost;route();
     if(S.devId!=dev&&stream)startMic()}});
 try{document.getElementById('favsvg').href='icons/icon-'+(localStorage.getItem('gp.skin')||'brass')+'.svg'}catch(e){}
 function tellApp(r){try{const t=window.parent!==window?window.parent:window.opener;if(t)t.postMessage({gp:'trainer',running:r},location.origin)}catch(e){}}
@@ -242,7 +244,27 @@ let OPEN=[4,11,7,2,9,4], SN=['e','B','G','D','A','E'], OPENM=[64,59,55,50,45,40]
 const X0=56, Y0=28, SP=34;
 const instK=()=>typeof S!='undefined'&&INSTS[S.inst]?S.inst:'g6', isBass=()=>!!INSTS[instK()].bass, NSTR=()=>OPEN.length, ALLS=()=>[...Array(OPEN.length).keys()];
 const hIn=h=>(h.in||'g6')==instK();
-function applyInst(){const I=INSTS[instK()];OPENM=I.m;OPEN=I.m.map(x=>x%12);SN=I.sn;STRN=I.bn;TS=[...I.m].reverse();
+// Tunings: the same presets as the app's Tuner (lowest string first), or "tuner" = whatever the Tuner is set to
+const TUNS={g6:[['Standard','E2 A2 D3 G3 B3 E4'],['Drop D','D2 A2 D3 G3 B3 E4'],['Half step down (E♭)','E♭2 A♭2 D♭3 G♭3 B♭3 E♭4'],['Whole step down (D standard)','D2 G2 C3 F3 A3 D4'],['Drop C♯','C♯2 G♯2 C♯3 F♯3 A♯3 D♯4'],['Drop C','C2 G2 C3 F3 A3 D4'],['Drop B','B1 F♯2 B2 E3 G♯3 C♯4'],['Open G','D2 G2 D3 G3 B3 D4'],['Open D','D2 A2 D3 F♯3 A3 D4'],['Open E','E2 B2 E3 G♯3 B3 E4'],['DADGAD','D2 A2 D3 G3 A3 D4']],
+ g7:[['Standard','B1 E2 A2 D3 G3 B3 E4'],['Drop A','A1 E2 A2 D3 G3 B3 E4'],['Half step down','B♭1 E♭2 A♭2 D♭3 G♭3 B♭3 E♭4']],
+ g8:[['Standard','F♯1 B1 E2 A2 D3 G3 B3 E4'],['Drop E','E1 B1 E2 A2 D3 G3 B3 E4']],
+ b4:[['Standard','E1 A1 D2 G2'],['Drop D','D1 A1 D2 G2'],['Half step down (E♭)','E♭1 A♭1 D♭2 G♭2'],['Whole step down (D standard)','D1 G1 C2 F2']],
+ b5:[['Standard (low B)','B0 E1 A1 D2 G2'],['High C','E1 A1 D2 G2 C3'],['Drop A','A0 E1 A1 D2 G2']]};
+function nMidi(n){const m=/^([A-G])([♯♭]?)(-?\d)$/.exec(n);if(!m)return null;return 12*(+m[3]+1)+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]=='♯'?1:m[2]=='♭'?-1:0)}
+function tunerTuning(){try{const t=JSON.parse(localStorage.getItem('gp.tuning')||'null');return t&&Array.isArray(t.notes)?t:null}catch(e){return null}}
+// the chosen tuning's notes, lowest string first, or null for standard
+function tunNotes(){const k=instK(),v=typeof S!='undefined'?S.tun:'';
+  if(v=='tuner'){const t=tunerTuning(),I=INSTS[k];if(t&&t.notes.length==I.m.length&&(t.inst=='bass')==!!I.bass){const m=t.notes.map(nMidi);if(m.every(x=>x!=null))return t.notes}return null}
+  const p=(TUNS[k]||[]).find(x=>x[0]==v);return p&&p[0].indexOf('Standard')!=0?p[1].split(' '):null}
+function fillTun(){const k=instK(),t=tunerTuning();
+  $('tun').innerHTML=(TUNS[k]||[]).map(x=>'<option value="'+x[0]+'">'+x[0]+' — '+x[1]+'</option>').join('')+'<option value="tuner">Same as the Tuner'+(t?' ('+t.notes.join(' ')+')':'')+'</option>';
+  const v=typeof S!='undefined'?S.tun:'';$('tun').value=[...$('tun').options].some(o=>o.value==v)?v:TUNS[k][0][0]}
+function applyInst(){const I=INSTS[instK()];OPENM=I.m;OPEN=I.m.map(x=>x%12);SN=I.sn;STRN=I.bn;
+  const tn=tunNotes();if(tn){const hi=tn.slice().reverse();OPENM=hi.map(nMidi);OPEN=OPENM.map(x=>x%12);
+    SN=hi.map(n=>n.replace(/-?\d$/,''));const L=SN.length-1;
+    STRN=SN.map((n,i)=>SN.filter(x=>x==n).length>1?(i==SN.indexOf(n)?'High ':i==SN.lastIndexOf(n)?'Low ':'Middle ')+n:n);
+    if(!I.bass)SN=SN.map((n,i)=>i==0&&n=='E'?'e':n)}
+  TS=[...OPENM].reverse();
   TSN=TS.map(m=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][m%12]+(Math.floor(m/12)-1))}
 let FW=68;
 let mode='name', maxF=12, tab='notes', active=new Set([0,1,2,3,4,5]);
@@ -446,7 +468,8 @@ document.querySelectorAll('#modes button[data-m]').forEach(b=>b.onclick=()=>{
   if(running)stopRun(false);mode=b.dataset.m;micWanted=(mode=='listen'||mode=='tune');document.querySelectorAll('#modes button[data-m]').forEach(x=>x.classList.toggle('on',x==b));next()});
 function instChanged(){applyInst();active=new Set(ALLS());S.strs=[...active];buildStrBtns();buildTs();fsel.clear();cv={};
   if(running)stopRun(false);else next();renderStats()}
-$('inst').onchange=e=>{S.inst=e.target.value;saveS();instChanged()};
+$('inst').onchange=e=>{S.inst=e.target.value;S.tun=TUNS[S.inst][0][0];saveS();fillTun();instChanged()};
+$('tun').onchange=e=>{S.tun=e.target.value;saveS();instChanged()};
 $('nkey').innerHTML='<option value="all">All notes</option>'+KEYS.map((k,j)=>'<option value="'+j+'">'+k[0]+' major / '+spell('6',9,k)+' minor</option>').join('');
 $('nkey').onchange=e=>{S.nkey=e.target.value;saveS();buildNotes();next()};
 addEventListener('storage',e=>{if(e.key=='gp.lefty'){LEFTY=e.newValue=='1';if(tab!='notes')tabNext();else{drawBoard();if(q&&mode=='name'&&!locked)dot(q.s,q.f,'var(--acc)')}}});
@@ -481,7 +504,7 @@ function navUpd(){const v=$('bnav');let t='',on=false;
 // ---- microphone listening ----
 // ---- settings ----
 const SH=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],FLT=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
-const DEF={devId:'',chan:'mix',boost:1,gate:8,tol:40,hold:4,a4:440,flat:0,tone:0,dur:1.5,strict:1,speak:0,voice:'',rate:1,toneVol:0.7,voiceVol:1,strs:[0,1,2,3,4,5],maxF:12,nf:'15',inst:'g6',nkey:'all',tab:'notes',sm:'show',skey:'10',sscale:'0',spos:'0:0',slab:'deg',sfk:'shape',flab:'deg',ckey:'8',cscale:'3',ctype:'3',clab:'deg',cshow:'shape',gmode:'free',gdur:10,say:{A:'ahe',B:'bee',C:'see',D:'dee',E:'e',F:'eff',G:'gee'}};
+const DEF={devId:'',chan:'mix',boost:1,gate:8,tol:40,hold:4,a4:440,flat:0,tone:0,dur:1.5,strict:1,speak:0,voice:'',rate:1,toneVol:0.7,voiceVol:1,strs:[0,1,2,3,4,5],maxF:12,nf:'15',inst:'g6',tun:'Standard',nkey:'all',tab:'notes',sm:'show',skey:'10',sscale:'0',spos:'0:0',slab:'deg',sfk:'shape',flab:'deg',ckey:'8',cscale:'3',ctype:'3',clab:'deg',cshow:'shape',gmode:'free',gdur:10,say:{A:'ahe',B:'bee',C:'see',D:'dee',E:'e',F:'eff',G:'gee'}};
 let GI=null;try{GI=window.parent!==window&&window.parent.studioGuitarInput||null}catch(e){}
 let S=Object.assign({},DEF),FL={},src=null,gainN=null,split=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem('fbset')||'{}'))}catch(e){}
@@ -532,11 +555,11 @@ async function openStream(id){
 ['boost','gate','tol','hold','a4','dur','rate','toneVol','voiceVol'].forEach(k=>$(k).oninput=e=>{S[k]=+e.target.value;if(k=='boost'&&gainN)gainN.gain.value=S.boost;syncUI();saveS()});
 $('chan').onchange=e=>{S.chan=e.target.value;route();saveS()};
 $('flat').onchange=e=>{S.flat=+e.target.value;applyNames();buildNotes();renderStats();saveS();next()};
-$('defaults').onclick=()=>{S=Object.assign({},DEF,{inst:S.inst,devId:S.devId,chan:S.chan,boost:S.boost,gate:S.gate,a4:S.a4,strs:S.strs,maxF:S.maxF,nf:S.nf,nf1:S.nf1,nkey:S.nkey,tab:S.tab,gmode:S.gmode,gdur:S.gdur});applyNames();buildNotes();renderStats();syncUI();if(gainN)gainN.gain.value=S.boost;route();saveS();next()};
+$('defaults').onclick=()=>{S=Object.assign({},DEF,{inst:S.inst,tun:S.tun,devId:S.devId,chan:S.chan,boost:S.boost,gate:S.gate,a4:S.a4,strs:S.strs,maxF:S.maxF,nf:S.nf,nf1:S.nf1,nkey:S.nkey,tab:S.tab,gmode:S.gmode,gdur:S.gdur});applyNames();buildNotes();renderStats();syncUI();if(gainN)gainN.gain.value=S.boost;route();saveS();next()};
 $('gear').onclick=()=>{const o=$('set').hidden;if(o){listDevs();diag()}$('set').hidden=!o;$('gear').classList.toggle('on',o);$('gear').setAttribute('aria-expanded',String(o))};
 $('schedb').onclick=()=>{const o=$('schedCard').hidden;$('schedCard').hidden=!o;$('schedb').classList.toggle('on',o);$('schedb').setAttribute('aria-expanded',String(o))};
 $('dev').innerHTML='<option value="">Default input (press Start listening to list devices)</option>';
-applyInst();active=new Set(ALLS());
+fillTun();applyInst();active=new Set(ALLS());
 if(Array.isArray(S.strs)){const a=S.strs.map(Number).filter(i=>i>=0&&i<NSTR());if(a.length)active=new Set(a)}
 buildStrBtns();buildTs();$('inst').value=instK();
 if(!S.nf1){S.nf=String(+S.maxF||12);S.nf1=1}   // first run with one shared setting: start from the Notes frets
@@ -1189,9 +1212,10 @@ function bassArps(c){const out=[],ivs=c.ivs.concat(12),L=NSTR()-1;
         if(!got){ok=false;break}n.push(got)}
       if(ok)out.push({n,shape:'Root on the '+SN[rs]+' string'})}}
   return out.sort((a,b)=>a.n[0][1]-b.n[0][1]||b.n[0][0]-a.n[0][0])}
-function voicings(c){const k=instK()+nf()+c.name+c.pcs.join();if(voicings.c[k])return voicings.c[k];return voicings.c[k]=voicings0(c)}
+function voicings(c){const k=instK()+OPENM.join()+nf()+c.name+c.pcs.join();if(voicings.c[k])return voicings.c[k];return voicings.c[k]=voicings0(c)}
 voicings.c={};
-function voicings0(c){if(isBass())return bassArps(c);
+function voicings0(c){if(isBass())return bassArps(c);const r=voicings1(c);return r.length?r:searchVoicings(c).map(v=>({n:vNotes(v),shape:''}))}
+function voicings1(c){
   const q=(QUAL[c.ivs.slice(1).join(',')]||[])[1],T=SHAPES[q];if(!T)return searchVoicings(c).map(v=>({n:vNotes(v),shape:''}));
   const out=[];
   T.forEach(([name,rs,off])=>{let r=((c.root-OPENM[rs])%12+12)%12;const lowOff=Math.min(...off.filter(o=>o!==null));if(r+lowOff<0)r+=12;
