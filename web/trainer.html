@@ -457,6 +457,17 @@ addEventListener('keydown',e=>{
   if(nKey()){const L=e.key.toUpperCase(),p=nAllowed().find(x=>nm(x)[0]==L);if(p!=null)answer(p);return}
   const base=[0,2,4,5,7,9,11][i];answer(e.shiftKey?(base+1)%12:base);
 });
+// ← → move the box: the next/previous scale position, or every chosen chord's next/previous shape
+// (up the neck = toward the body, so the keys swap when left-handed, matching the flipped neck)
+addEventListener('keydown',e=>{
+  if((e.key!='ArrowLeft'&&e.key!='ArrowRight')||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+  if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;
+  const d=(e.key=='ArrowRight'?1:-1)*(LEFTY?-1:1);
+  if(tab=='scales'){const o=$('spos');if(o.value=='w'||o.disabled)return;const n=o.options.length-1;
+    o.selectedIndex=1+((o.selectedIndex-1+d)%n+n)%n;e.preventDefault();o.onchange()}
+  else if(tab=='cfind'){const b=$('cbox').querySelector('button[data-s="'+d+'"]');if(!b)return;e.preventDefault();
+    const cs=chords();csel.forEach(i=>{const c=cs[i],n=voicings(c).length;if(n)cv[c.name]=((cv[c.name]||0)+d+n)%n});cRender();cDraw()}
+});
 // ---- microphone listening ----
 // ---- settings ----
 const SH=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],FLT=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
