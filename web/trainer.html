@@ -85,7 +85,7 @@ table.sp{border-collapse:collapse;width:100%;font-size:14px}table.sp th,table.sp
 
 <div class="row" id="topbar" style="margin-bottom:14px">
 <div class="seg" role="tablist" id="tabs"><button data-t="notes" class="on">Notes</button><button data-t="scales">Scales</button><button data-t="sfind">Scale finder</button><button data-t="cfind">Chord finder</button></div>
-<span style="flex:1"></span><button id="schedb" aria-expanded="false">Schedule</button><button id="gear" aria-expanded="false">⚙ Settings</button>
+<span style="flex:1"></span><button id="fbMute" title="Mute your guitar while the trainer still hears it" hidden>Mute guitar</button><button id="schedb" aria-expanded="false">Schedule</button><button id="gear" aria-expanded="false">⚙ Settings</button>
 </div>
 
 <div class="card" id="schedCard" hidden>
@@ -179,7 +179,6 @@ table.sp{border-collapse:collapse;width:100%;font-size:14px}table.sp th,table.sp
 <label>Game <select id="gmode"><option value="free">Free practice</option><option value="timed">Timed challenge</option></select></label>
 <label id="gdurl">Length <select id="gdur"><option value="1">1 min</option><option value="2">2 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select></label>
 <span id="gclock" style="font:600 28px/1 Georgia,serif;margin-left:auto"></span>
-<button id="fbMute" title="Mute your guitar while the trainer still hears it" hidden>Mute guitar</button>
 </div>
 <div class="msg" id="gres" style="white-space:pre-line"></div>
 <div class="row" style="justify-content:space-between;align-items:flex-start"><div class="prompt" id="prompt"></div><button id="replay" style="display:none" title="Shortcut: R">🔊 Hear it again</button></div>
