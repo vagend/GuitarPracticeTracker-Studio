@@ -1735,7 +1735,7 @@ async function buildTabNotes(ex,k){
 // the bar B (from tabBarStart) starting at t0 on the engine's clock
 function playTabBar(B,t0){const ex=exById(T.ex);
   if(!MET.eng)return;const r=x=>Math.round(x*1e5)/1e5,ring=MET.ring||{};MET.ring={};
-  const silent=!B||!hearTab(ex)||!TABWIN.open||((CURVE.on||CURVE.hold)&&CURVE.counting)||(CURVE.on&&CURVE.first);
+  const silent=!B||!hearTab(ex)||((CURVE.on||CURVE.hold)&&CURVE.counting)||(CURVE.on&&CURVE.first);
   const N=silent?null:tabNotes(ex),notes=N&&!N.perc?N.bars[B.bar]:null,ticks=notes?N.ticks[B.bar]:0;
   // notes tied over from the bar before go on sounding only if this is the bar after it
   const next=notes&&ticks&&MET.tabLast===B.bar-1,goOn=new Set();if(next)notes.forEach(n=>{const k=n[4]+':'+n[2];if(n[5]&&ring[k])goOn.add(k)});
