@@ -145,6 +145,10 @@ label.f>*{color:var(--fg)}
 .chip{border-radius:999px;padding:5px 11px;font-size:13px;background:var(--soft);border:1px solid var(--line)}
 .chip.on{background:var(--acc);border-color:var(--acc);color:var(--accfg)}
 /* Practice › Today: the exercises scheduled for today and their time goals */
+.rtchip{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--soft);font-size:13px;font-weight:600;color:var(--fg)}
+.rtchip small{font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-size:10px}
+#miniClock{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;border-radius:999px;background:var(--card);border:1px solid var(--acc);box-shadow:0 4px 16px rgba(0,0,0,.18)}
+#miniClock[hidden]{display:none}body.mcOn{padding-bottom:72px}#miniClock .t{font:700 20px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer}#miniClock .ex{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .due{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;margin:0 0 6px;border-radius:10px;background:var(--soft);border:1px solid var(--line);cursor:pointer;color:var(--fg)}
 .due .grip{cursor:grab;color:var(--mut,#888);padding:0 2px;touch-action:none;user-select:none}.due.drag{opacity:.7;border-color:var(--acc)}
 .due .nm{flex:1;font-weight:600}.due .sub{font-weight:400}.due.done .nm::after{content:' ✓';color:var(--ok)}.due.cur{border-color:var(--acc)}
@@ -291,12 +295,13 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
     <div class="tiles" id="todayTiles"></div>
   </div>
 
+  <div id="miniClock" hidden><span class="t" id="mcT" title="Back to the practice timer">0:00</span><span class="sub" id="mcM"></span><span class="sub ex" id="mcEx"></span><button id="mcGo" class="primary">▶ Play</button><button id="mcStop">■ Stop</button><button id="mcFin">Finish &amp; log</button></div>
   <div class="card" id="dueCard" hidden><div id="dueList"></div></div>
 
   <div class="grid2">
     <div class="card">
       <div class="row" style="margin-bottom:10px">
-        <h2 style="margin:0">Exercise <span class="sub" id="rtName" style="font-weight:400"></span></h2>
+        <h2 style="margin:0">Exercise</h2><span class="rtchip" id="rtName" title="The routine you have open (change it in Exercises)"></span>
         <span class="sp"></span>
         <button id="openTab" hidden style="margin-right:8px">Open tab</button>
         <button id="editEx">Edit exercise</button>
@@ -1226,7 +1231,7 @@ function setRoutine(id){
   EXPICK.clear();save();
   if(!exShown(exById(T.ex))){const f=D.exercises.find(e=>!e.trainer&&exShown(e));T.ex=f?f.id:null;saveT();onExChanged()}
   syncExSel();render();renderRtName()}
-function renderRtName(){const R=activeRoutine();$('#rtName').textContent=R?'· '+R.name:''}
+function renderRtName(){const R=activeRoutine();$('#rtName').hidden=!R;$('#rtName').innerHTML=R?'<small>Routine</small> '+esc(R.name):''}
 // an exercise edited while its routine is active: the schedule you set is the routine's; a new one joins it
 function rtExSaved(id,isNew){const R=activeRoutine(),e=exById(id);if(!R||!e)return;
   if(isNew&&!inRoutine(e,R))R.ex.push({id:e.id,days:[],timeGoal:null});
@@ -2257,5 +2262,18 @@ if(T.mode=='down'&&running()&&elapsed()<T.target){/* reloaded mid-countdown: chi
 show((location.hash||'').slice(1)||'practice');
 if(T.done)openLog();
 </script>
-</body>
+<script>
+// The mini clock: when the practice timer is scrolled out of view, a small bar at the bottom shows it, with Play/Pause, Stop and Finish & log.
+(function(){const mc=document.getElementById('miniClock'),clk=document.getElementById('clock');let out=false;
+  new IntersectionObserver(es=>{out=!es[0].isIntersecting;upd()}).observe(clk);
+  function upd(){mc.hidden=!out||view!='practice';document.body.classList.toggle('mcOn',!mc.hidden);document.getElementById('mcT').textContent=clk.textContent;
+    document.getElementById('mcM').textContent=document.querySelector('#tmode button.on')?document.querySelector('#tmode button.on').textContent:'';
+    const ex=exById(T.ex);document.getElementById('mcEx').textContent=ex?exName(ex):'';
+    document.getElementById('mcGo').textContent=document.getElementById('metGo').textContent}
+  setInterval(upd,250);
+  document.getElementById('mcT').onclick=()=>clk.scrollIntoView({behavior:'smooth',block:'center'});
+  document.getElementById('mcGo').onclick=()=>document.getElementById('metGo').click();
+  document.getElementById('mcStop').onclick=()=>document.getElementById('metStop').click();
+  document.getElementById('mcFin').onclick=()=>document.getElementById('bFinish').click()})();
+</script></body>
 </html>

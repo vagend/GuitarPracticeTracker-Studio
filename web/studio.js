@@ -15,6 +15,8 @@ window.STUDIO_CHANGES = [
     'Hear tab: bends now bend, also on notes tied over a bar line, and each string bends on its own. A looped bar that ends with a tied note restarts cleanly.',
     'Hear tab: hammer-ons and pull-offs play legato (the note keeps ringing and changes pitch) instead of being picked, and vibrato wobbles the pitch.',
     'Practice: drag the exercises in \u201cStill to practice today\u201d into the order you want. A routine keeps its own order.',
+    'Practice: when you scroll the timer out of view, a small clock with Pause, Stop and Finish & log shows at the bottom of the window.',
+    'Practice: the routine you have open shows as its own Routine label, so it no longer looks like the exercise name.',
     'Exercises: a Share button saves the ticked exercises, or the routine you have open, as a file anyone can load.'
   ]],
   ['0.9.1', 'Dec 3, 2026', [
