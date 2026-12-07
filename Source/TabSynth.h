@@ -37,7 +37,7 @@
 class TabSynth
 {
 public:
-    enum Type { noteOn, noteOff, program };
+    enum Type { noteOn, noteOff, program, pitch };
 
     TabSynth() { interleaved.resize ((size_t) maxChunk * 2); }
 
@@ -62,7 +62,10 @@ public:
             return false;
         tsf_set_max_voices (f, 128);   // above this, the oldest note stops instead of allocating more
         for (int ch = 0; ch < 16; ++ch)
+        {
             tsf_channel_set_presetnumber (f, ch, 0, ch == 9);
+            tsf_channel_set_pitchrange (f, ch, (float) bendRange);   // bends of up to an octave
+        }
         tsf_set_output (f, TSF_STEREO_INTERLEAVED, 48000, 0.0f);
         sf.store (f);
         return true;
@@ -70,16 +73,17 @@ public:
 
     bool isLoaded() const noexcept { return sf.load() != nullptr; }
 
-    // A note on (vel 0..1), note off, or the instrument for a channel (key = General MIDI program),
-    // at `time` on the engine's clock.
+    // A note on (vel 0..1), note off, the instrument for a channel (key = General MIDI program), or a bend
+    // (vel = semitones, for the whole channel: each string of the tab has its own), at `time` on the engine's clock.
     void schedule (double time, int type, int channel, int key, float vel)
     {
-        if (! juce::isPositiveAndBelow (type, 3) || ! juce::isPositiveAndBelow (channel, 16) || ! juce::isPositiveAndBelow (key, 128))
+        if (! juce::isPositiveAndBelow (type, 4) || ! juce::isPositiveAndBelow (channel, 16) || ! juce::isPositiveAndBelow (key, 128))
             return;
         const auto scope = fifo.write (1);
         if (scope.blockSize1 > 0)
             events[(size_t) scope.startIndex1] = { time, (juce::uint8) type, (juce::uint8) channel, (juce::uint8) key,
-                                                   juce::jlimit (0.0f, 1.0f, vel), generation.load() };
+                                                   type == pitch ? juce::jlimit (-(float) bendRange, (float) bendRange, vel)
+                                                                 : juce::jlimit (0.0f, 1.0f, vel), generation.load() };
     }
 
     // Stopped or restarted: forget notes that haven't played, and let the ringing ones fade out.
@@ -111,6 +115,8 @@ public:
         {
             playedGeneration = gen;
             tsf_note_off_all (f);
+            for (int ch = 0; ch < 16; ++ch)
+                tsf_channel_set_pitchwheel (f, ch, 8192);
             for (int i = 0; i < numPending;)
                 if (pending[(size_t) i].generation != gen) pending[(size_t) i] = pending[(size_t) --numPending]; else ++i;
         }
@@ -147,8 +153,13 @@ public:
             }
             else if (e->type == noteOff)
                 tsf_channel_note_off (f, e->channel, e->key);
+            else if (e->type == pitch)
+                tsf_channel_set_pitchwheel (f, e->channel, juce::jlimit (0, 16383, (int) std::lround (8192.0 + e->vel / bendRange * 8192.0)));
             else
+            {
                 tsf_channel_set_presetnumber (f, e->channel, e->key, e->channel == 9);
+                tsf_channel_set_pitchrange (f, e->channel, (float) bendRange);
+            }
         }
 
         // drop the events just played (indexes in `due` are into the pending list; remove from the end)
@@ -187,6 +198,7 @@ private:
     }
 
     static constexpr int maxChunk = 1024;
+    static constexpr int bendRange = 12;   // semitones
     std::vector<float> interleaved;
 
     std::atomic<tsf*> sf { nullptr };

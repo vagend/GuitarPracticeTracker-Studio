@@ -7,6 +7,15 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.2', 'Dec 7, 2026', [
+    'Tempo ladder: each exercise sets where its ladder starts (down to 40%), its step (10% to 1%), and smaller steps near the top.',
+    'Tempo ladder: changing the ladder max or any ladder setting takes effect right away, even while the ladder plays.',
+    'Tempo ladder: when it finishes and keeps going, it uses the count-in between repeats.',
+    'Tempo ladder: before you press Play, click a tempo to start there, and click it again (or double-click) to hold at it.',
+    'Hear tab: bends now bend, also on notes tied over a bar line, and each string bends on its own. A looped bar that ends with a tied note restarts cleanly.',
+    'Practice: drag the exercises in \u201cStill to practice today\u201d into the order you want. A routine keeps its own order.',
+    'Exercises: a Share button saves the ticked exercises, or the routine you have open, as a file anyone can load.'
+  ]],
   ['0.9.1', 'Dec 3, 2026', [
     'Fretboard Trainer: new Scales tab. 12 scales in any key, on the whole neck (pick the strings) or in boxes and 3-notes-per-string positions. Show them, name the notes, find them, or play them on your guitar.',
     'Fretboard Trainer: Scale finder (click notes on the neck to see which keys and scales they fit) and Chord finder (pick a key, then click its chords to see their shapes on the neck).',

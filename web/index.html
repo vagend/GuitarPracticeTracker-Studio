@@ -146,6 +146,7 @@ label.f>*{color:var(--fg)}
 .chip.on{background:var(--acc);border-color:var(--acc);color:var(--accfg)}
 /* Practice › Today: the exercises scheduled for today and their time goals */
 .due{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;margin:0 0 6px;border-radius:10px;background:var(--soft);border:1px solid var(--line);cursor:pointer;color:var(--fg)}
+.due .grip{cursor:grab;color:var(--mut,#888);padding:0 2px;touch-action:none;user-select:none}.due.drag{opacity:.7;border-color:var(--acc)}
 .due .nm{flex:1;font-weight:600}.due .sub{font-weight:400}.due.done .nm::after{content:' ✓';color:var(--ok)}.due.cur{border-color:var(--acc)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .tile{background:var(--soft);border-radius:10px;padding:10px 12px}
@@ -191,7 +192,8 @@ label.f>*{color:var(--fg)}
 .stairs{display:flex;align-items:flex-end;gap:0;height:60px}
 .stairs .col{display:flex;align-items:flex-end;justify-content:center;width:21px;height:84px;margin-bottom:-24px;padding-bottom:24px;box-sizing:border-box;cursor:pointer;position:relative}
 .stairs .col:hover i{border-color:var(--acc)}
-.stairs i{width:16px;border-radius:3px 3px 0 0;border:1.5px solid var(--line);border-bottom:none;position:relative;pointer-events:none}
+.stairs.dense b{font-size:9px}
+.stairs i{width:calc(100% - 5px);max-width:16px;border-radius:3px 3px 0 0;border:1.5px solid var(--line);border-bottom:none;position:relative;pointer-events:none}
 .stairs i:hover{border-color:var(--acc)}
 .stairs i.done{background:color-mix(in srgb,var(--acc) 35%,transparent);border-color:transparent}
 .stairs i.cur{background:var(--acc);border-color:var(--acc)}
@@ -309,6 +311,10 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
         <summary><b>Tempo ladder</b> <span class="sub" id="ladSum"></span></summary>
         <div class="ladgrid">
           <label title="The top of the ladder (110%). Leave empty to use the goal + 10%."><span>Ladder max</span><input id="exMax" type="number" min="0" step="1" inputmode="numeric"> <small>BPM</small></label>
+          <label title="The first tempo of the ladder, as a percentage of the goal (100% = the ladder max ÷ 1.1)"><span>Start at</span><select id="ladLo"><option value="40">40%</option><option value="45">45%</option><option value="50">50%</option><option value="55">55%</option><option value="60">60%</option><option value="65">65%</option><option value="70">70%</option><option value="75">75%</option><option value="80">80%</option><option value="85">85%</option><option value="90">90%</option></select></label>
+          <label title="How much faster each tempo is than the one before"><span>Step</span><select id="ladStep"><option value="10">10%</option><option value="5">5%</option><option value="2.5">2.5%</option><option value="2">2%</option><option value="1">1%</option></select></label>
+          <label title="Use smaller steps from this percentage up to the top of the ladder, where it gets hard"><span>Smaller steps from</span><select id="ladFineFrom"><option value="0">off</option><option value="85">85%</option><option value="90">90%</option><option value="95">95%</option><option value="100">100%</option></select></label>
+          <label title="The step size near the top"><span>Smaller step</span><select id="ladFine"><option value="2.5">2.5%</option><option value="2">2%</option><option value="1">1%</option></select></label>
           <label title="How many times you play the exercise at each tempo"><span>Repeats per tempo</span><input id="curveBars" type="number" min="1" max="64" step="1" inputmode="numeric"></label>
           <label title="Clicks on each beat at the new tempo before you start playing it"><span>Count-in before each new tempo</span><select id="curveReady"><option value="0">none</option><option value="1">1 measure</option><option value="2">2 measures</option><option value="4">4 measures</option></select></label>
           <label title="Clicks on each beat between one repeat and the next at the same tempo"><span>Count-in between repeats</span><select id="curveRepReady"><option value="0">none</option><option value="1">1 measure</option><option value="2">2 measures</option><option value="4">4 measures</option></select></label>
@@ -481,7 +487,7 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
       <select id="rtSel" aria-label="Routine" title="Show all your exercises, or a routine"></select>
       <button id="rtForget" class="linkish" title="Take this routine off the list (its file stays where you saved it)" hidden>✕</button>
       <span class="sp"></span>
-      <span class="sub" id="exSelN"></span><button id="rtAdd" hidden title="Add the selected exercises to your exercises">Add to my exercises</button><button id="rtSave" hidden>Save as routine…</button>
+      <span class="sub" id="exSelN"></span><button id="rtAdd" hidden title="Add the selected exercises to your exercises">Add to my exercises</button><button id="rtSave" hidden>Save as routine…</button><button id="exShare" title="Share the ticked exercises, or the routine you have open, as a file anyone can load">Share…</button>
       <label class="sub row" style="gap:6px"><input type="checkbox" id="showArch"> Show archived</label>
       <button id="addEx" class="primary">+ Add exercise</button>
     </div>
@@ -1120,14 +1126,33 @@ function minToday(id){return D.entries.filter(x=>x.ex==id&&x.date==dkey()).reduc
 // today's minutes including what's on the timer now (not logged yet) for the selected exercise
 function minSoFar(id){return minToday(id)+(id==T.ex&&typeof elapsed=='function'?elapsed()/60000:0)}
 var lastDueKey='';
+// The order you practice in: drag the exercises in "Still to practice today". A routine keeps its own order (so a
+// routine you share keeps it too); with all your exercises it's D.settings.dayOrder (exercise ids).
+function dayOrderList(){const R=activeRoutine();if(R)return R.ex.map(x=>x.id);const o=(D.settings.dayOrder||[]).filter(id=>exById(id));
+  D.exercises.forEach(e=>{if(!o.includes(e.id))o.push(e.id)});return o}
+function dayOrdered(list){const o=dayOrderList();return list.map((e,i)=>[e,i]).sort((a,b)=>{const x=o.indexOf(a[0].id),y=o.indexOf(b[0].id);return(x<0?1e6+a[1]:x)-(y<0?1e6+b[1]:y)}).map(x=>x[0])}
+// the dragged ones take the places the same exercises had, in their new order
+function setDayOrder(ids){const R=activeRoutine(),o=dayOrderList(),pos=ids.map(id=>o.indexOf(id)).filter(i=>i>=0).sort((a,b)=>a-b);
+  const n=o.slice();pos.forEach((p,k)=>n[p]=ids[k]);
+  if(R){const by={};R.ex.forEach(x=>by[x.id]=x);R.ex=n.filter(id=>by[id]).map(id=>by[id])}else D.settings.dayOrder=n;save()}
+let DUEDRAG=null;
+function dueDrag(e){if(e.button>0)return;e.preventDefault();e.stopPropagation();const row=e.target.closest('.due'),box=row.parentNode;row.classList.add('drag');
+  DUEDRAG={row,moved:false};
+  const mv=ev=>{const rows=[...box.querySelectorAll('.due')].filter(r=>r!=row);let before=null;
+      for(const r of rows){const b=r.getBoundingClientRect();if(ev.clientY<b.top+b.height/2){before=r;break}}
+      if(before!==row.nextElementSibling&&!(before==null&&row==box.lastElementChild)){box.insertBefore(row,before);DUEDRAG.moved=true}},
+    up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);row.classList.remove('drag');
+      if(DUEDRAG.moved)setDayOrder([...box.querySelectorAll('.due')].map(r=>+r.dataset.id));setTimeout(()=>{DUEDRAG=null},0)};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
 // Only what's still to do shows (above the Exercise card); finished ones are in the day's log below.
 function renderDue(){const el=$('#dueList');if(!el)return;
-  const due=D.exercises.filter(e=>{if(!dueToday(e))return false;const m=minSoFar(e.id),g=+e.timeGoal||0;return(g?m<g:m<=0)||(e.id==T.ex&&elapsed()>0)});
+  const due=dayOrdered(D.exercises.filter(e=>{if(!dueToday(e))return false;const m=minSoFar(e.id),g=+e.timeGoal||0;return(g?m<g:m<=0)||(e.id==T.ex&&elapsed()>0)}));
   $('#dueCard').hidden=!due.length;if(!due.length){el.innerHTML='';return}
   el.innerHTML='<div class="sub" style="margin-bottom:6px">Still to practice today</div>'+due.map(e=>{const m=minSoFar(e.id),g=+e.timeGoal||0,ok=g?m>=g:m>0;
-    return'<button type="button" class="due'+(ok?' done':'')+(e.id==T.ex?' cur':'')+'" data-id="'+e.id+'"><span class="nm">'+esc(exName(e))+(schedDays(e)?' <small class="sub">'+esc(schedDays(e))+'</small>':'')+'</span>'+
+    return'<button type="button" class="due'+(ok?' done':'')+(e.id==T.ex?' cur':'')+'" data-id="'+e.id+'">'+(due.length>1?'<span class="grip" title="Drag to change the order you practice in">⠿</span>':'')+'<span class="nm">'+esc(exName(e))+(schedDays(e)?' <small class="sub">'+esc(schedDays(e))+'</small>':'')+'</span>'+
       (g?'<span class="pct"><i style="width:'+Math.min(100,100*m/g)+'%"></i></span><span class="sub">'+trim(Math.round(m*10)/10)+' / '+trim(g)+' min</span>':'<span class="sub">'+(m?trim(Math.round(m*10)/10)+' min':'not yet')+'</span>')+'</button>'}).join('');
-  el.querySelectorAll('.due').forEach(b=>b.onclick=async()=>{const id=+b.dataset.id,x=exById(id);
+  el.querySelectorAll('.grip').forEach(g=>g.onpointerdown=dueDrag);
+  el.querySelectorAll('.due').forEach(b=>b.onclick=async()=>{if(DUEDRAG)return;const id=+b.dataset.id,x=exById(id);
     if(x&&x.trainer){show('trainer');return}   // the Fretboard Trainer keeps its own time
     if(id!=T.ex)await chooseEx(id);if(T.ex==id)countdownToGoal(x)})}
 // A scheduled exercise you click: the timer is reset to a countdown of what's left of its time goal today.
@@ -1221,14 +1246,26 @@ let rtPlugWait=null,rtPlugListen=false;
 function exPlugins(ids){if(!STUDIO_APP)return Promise.resolve({});
   if(!rtPlugListen){rtPlugListen=true;try{window.__JUCE__.backend.addEventListener('studioExPlugins',m=>{if(rtPlugWait){rtPlugWait((m&&m.plugins)||{});rtPlugWait=null}})}catch(e){}}
   return new Promise(res=>{rtPlugWait=res;studioSend({action:'exPlugins',ids:ids.map(String)});setTimeout(()=>{if(rtPlugWait==res){rtPlugWait=null;res({})}},3000)})}
+// a routine file: the exercises (with their schedules, tabs and, in Studio, plugins), in the routine's order
+async function routineFile(ids,name){const plugs=await exPlugins(ids);
+  const exs=ids.map(id=>{const e=clone(exById(id));delete e.archived;delete e.pool;delete e.poolSched;if(e.tab)delete e.tab.path;const p=plugs[String(id)];if(p)e.plugin=p;return e});
+  return{fn:name.replace(/[\\/:*?"<>|]+/g,' ').trim()+' (routine).json',text:JSON.stringify({guitarPracticeRoutine:1,name,made:new Date().toISOString().slice(0,10),exercises:exs},null,1)}}
 $('#rtSave').onclick=async()=>{const ids=[...EXPICK].filter(id=>exById(id));if(!ids.length)return;
   const R=activeRoutine(),name=await promptText('Save as routine',ids.length+' exercise'+(ids.length==1?'':'s')+' with their schedules, tabs'+(STUDIO_APP?' and plugins':'')+'. Next, choose where to save it.',R?R.name:'','Next');if(!name)return;
-  const plugs=await exPlugins(ids);
-  const exs=ids.map(id=>{const e=clone(exById(id));delete e.archived;delete e.pool;delete e.poolSched;if(e.tab)delete e.tab.path;const p=plugs[String(id)];if(p)e.plugin=p;return e});
-  const o={guitarPracticeRoutine:1,name,made:new Date().toISOString().slice(0,10),exercises:exs};
-  download(name.replace(/[\\/:*?"<>|]+/g,' ').trim()+' (routine).json',JSON.stringify(o,null,1),'application/json','routine',()=>{
+  const F=await routineFile(ids,name);
+  download(F.fn,F.text,'application/json','routine',()=>{
     const old=routines().find(r=>r.name.toLowerCase()==name.toLowerCase()),r={id:old?old.id:uid(),name,ex:ids.map(id=>{const e=exById(id);return{id,days:(e.days||[]).slice(),timeGoal:e.timeGoal??null}})};
     if(old)Object.assign(old,r);else routines().push(r);EXPICK.clear();save();renderExercises()})};
+// Share: the ticked exercises, or (with none ticked) the routine you have open. It makes the same file as Save as
+// routine, without adding a routine to your list. Where the system can share files (a share sheet), it's offered there.
+$('#exShare').onclick=async()=>{const R=activeRoutine();let ids=[...EXPICK].filter(id=>exById(id));
+  if(!ids.length&&R)ids=R.ex.map(x=>x.id).filter(id=>exById(id));
+  if(!ids.length){tell('Tick the exercises you want to share, or open a routine (the list at the top) to share all of it.');return}
+  const one=ids.length==1?exById(ids[0]).name:'',name=await promptText('Share',(ids.length==1?'“'+one+'”':ids.length+' exercises')+' with their schedules, tabs'+(STUDIO_APP?' and plugins':'')+', as a file. Whoever gets it loads it with Exercises › Load routine from file….',R&&!EXPICK.size?R.name:one||'Shared exercises','Next');if(!name)return;
+  const F=await routineFile(ids,name);
+  try{const file=new File([F.text],F.fn,{type:'application/json'});
+    if(!STUDIO_APP&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name=='AbortError')return}
+  download(F.fn,F.text,'application/json','routine',()=>toast('Saved “'+F.fn+'”. Send that file to share it.'))};
 $('#rtFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importRoutine(f)};
 // loading a routine file: its exercises that you already have are used as they are; the others come in as
 // "routine only". It becomes the active routine.
@@ -1496,7 +1533,7 @@ function tabDesc(t){const i=t.info,fmt=t.kind=='tex'?'typed':(t.name.split('.').
 // and how much faster or slower than the tab's first tempo it is (tempo changes are scaled with the ladder).
 let TABPTR=null;const TABPAT={};
 function tabBarStart(){const ex=exById(T.ex);if(!tabOn(ex))return null;const I=ex.tab.info,s=tabSel(ex),M=MC();let b;
-  if(CURVE.on){b=(CURVE.counting||CURVE.first)?s.from:s.from+Math.max(0,(CURVE.bar||1)-1)}
+  if(CURVE.on||CURVE.hold&&CURVE.ex==T.ex){b=(CURVE.counting||CURVE.first)?s.from:s.from+Math.max(0,(CURVE.bar||1)-1)}
   else{if(TABPTR==null||TABPTR>s.to||TABPTR<s.from)TABPTR=s.from;b=TABPTR++}
   b=Math.min(s.to,Math.max(s.from,b));
   const [num,den]=I.ts[b]||[4,4],base=I.tempo||120,t=I.tempos[b]||base;
@@ -1659,7 +1696,7 @@ function mNow(){return useEng()?engNow():(actx?actx.currentTime:0)}
 function engHit(t,snd,fb,g){MET.out.push([Math.round(t*1e5)/1e5,snd,fb,Math.round(g*1000)/1000])}
 function engFlush(){if(MET.out.length){studioSend({action:'metHits',hits:MET.out});MET.out=[]}
   if(MET.tabOut.length){studioSend({action:'tabNotes',ev:MET.tabOut});MET.tabOut=[]}}
-function engClear(){MET.out=[];MET.tabOut=[];MET.tabProg=null;if(MET.eng)studioSend({action:'metClear'})}
+function engClear(){MET.out=[];MET.tabOut=[];MET.tabProg=null;MET.ring={};MET.tabLast=null;if(MET.eng)studioSend({action:'metClear'})}
 
 // ---- hearing the tab ----
 // Studio plays the tab in its audio engine with the free SoundFont (web/vendor/alphatab/soundfont), on the
@@ -1675,22 +1712,37 @@ async function buildTabNotes(ex,k){
     if(t.kind=='tex'){const imp=new AT.importer.AlphaTexImporter();imp.initFromString(t.data,new AT.Settings());sc=imp.readScore()}
     else sc=AT.importer.ScoreLoader.loadScoreFromBytes(tabBytes(t),new AT.Settings());
     const tr=sc.tracks[Math.min(ex.tabTrack||0,sc.tracks.length-1)],bars=sc.masterBars.map(()=>[]),ticks=sc.masterBars.map(m=>m.calculateDuration());
-    // a tied note sounds for the whole tie; the notes it's tied to aren't played again
-    const tieLen=n=>{let d=0,x=n,g=0;while(x&&g++<64){d+=x.beat.playbackDuration;if(!x.isTieOrigin||!x.tieDestination)break;x=x.tieDestination}return d};
+    // Each string plays on its own channel, so a bend only bends that string. A tied note sounds for the whole
+    // tie (its bends included); a tie into the next bar is marked, and that bar carries it on only when it's the
+    // bar played next (not when a bar loops back to itself).
+    const barOf=n=>n.beat.voice.bar.index,BM=60;
     tr.staves.forEach(st=>st.bars.forEach((bar,bi)=>bar.voices.forEach(v=>v.beats.forEach(bt=>{if(bt.isRest||!bars[bi])return;
-      bt.notes.forEach(n=>{if(n.isTieDestination||n.isDead)return;
-        const vel=Math.min(1,.35+.08*(+n.dynamics||5))*(n.isGhost?.6:1);
-        let d=n.isTieOrigin?tieLen(n):bt.playbackDuration;if(n.isPalmMute||n.isStaccato)d=Math.min(d,bt.playbackDuration*.5);
-        bars[bi].push([bt.playbackStart,d,n.realValue,vel])})}))));
+      bt.notes.forEach(n=>{if(n.isDead)return;const tin=n.isTieDestination&&n.tieOrigin&&barOf(n.tieOrigin)!=bi;if(n.isTieDestination&&!tin)return;
+        const vel=Math.min(1,.35+.08*(+n.dynamics||5))*(n.isGhost?.6:1),bends=[];let x=n,end=0,tout=false,g=0;
+        while(x&&g++<64){const b=x.beat,s0=b.playbackStart,du=b.playbackDuration;
+          if(x.hasBend&&x.bendPoints)x.bendPoints.forEach(p=>bends.push([s0+du*Math.min(1,p.offset/BM),p.value/2]));
+          end=s0+du;const y=x.isTieOrigin?x.tieDestination:null;if(!y)break;if(barOf(y)!=bi){tout=true;break}x=y}
+        let d=end-bt.playbackStart;if(!tout&&(n.isPalmMute||n.isStaccato))d=Math.min(d,bt.playbackDuration*.5);
+        bars[bi].push([bt.playbackStart,d,n.realValue,vel,Math.max(0,(n.string||1)-1)%8,tin,tout,bends.length?bends:null])})}))));
     TABN[k]={ready:true,bars,ticks,program:tr.playbackInfo.program|0,perc:!!tr.isPercussion}}
   catch(e){TABN[k]={ready:true,bars:[],ticks:[],program:0,failed:true}}}
 // the bar B (from tabBarStart) starting at t0 on the engine's clock
 function playTabBar(B,t0){const ex=exById(T.ex);
-  if(!MET.eng||!B||!hearTab(ex)||!TABWIN.open||(CURVE.on&&(CURVE.counting||CURVE.first)))return;
-  const N=tabNotes(ex);if(!N||N.perc)return;const notes=N.bars[B.bar],ticks=N.ticks[B.bar];if(!notes||!ticks)return;
-  const sec=B.beats*60/(metTempo()*B.mult)/ticks,r=x=>Math.round(x*1e5)/1e5;
-  if(MET.tabProg!==N.program){MET.tabProg=N.program;MET.tabOut.push([r(t0-.002),2,0,N.program,0])}
-  notes.forEach(([tk,d,key,vel])=>{const a=t0+tk*sec;MET.tabOut.push([r(a),0,0,key,vel],[r(a+Math.max(.03,d*sec*.97)),1,0,key,0])})}
+  if(!MET.eng)return;const r=x=>Math.round(x*1e5)/1e5,ring=MET.ring||{};MET.ring={};
+  const silent=!B||!hearTab(ex)||!TABWIN.open||((CURVE.on||CURVE.hold)&&CURVE.counting)||(CURVE.on&&CURVE.first);
+  const N=silent?null:tabNotes(ex),notes=N&&!N.perc?N.bars[B.bar]:null,ticks=notes?N.ticks[B.bar]:0;
+  // notes tied over from the bar before go on sounding only if this is the bar after it
+  const next=notes&&ticks&&MET.tabLast===B.bar-1,goOn=new Set();if(next)notes.forEach(n=>{const k=n[4]+':'+n[2];if(n[5]&&ring[k])goOn.add(k)});
+  for(const k in ring)if(!goOn.has(k))MET.tabOut.push([r(t0-.001),1,ring[k][0],ring[k][1],0]);
+  MET.tabLast=notes&&ticks?B.bar:null;if(!notes||!ticks)return;
+  const sec=B.beats*60/(metTempo()*B.mult)/ticks;
+  if(MET.tabProg!==N.program){MET.tabProg=N.program;for(let c=0;c<8;c++)MET.tabOut.push([r(t0-.003),2,c,N.program,0])}
+  notes.forEach(([tk,d,key,vel,ch,tin,tout,bends])=>{const a=t0+tk*sec,k=ch+':'+key,on=!goOn.has(k);
+    if(on){MET.tabOut.push([r(a-.001),3,ch,0,bends&&bends[0][0]<=tk+1?bends[0][1]:0],[r(a),0,ch,key,vel])}
+    // a bend: the pitch moves smoothly from point to point
+    if(bends)for(let i=0;i+1<bends.length;i++){const [k0,v0]=bends[i],[k1,v1]=bends[i+1],ta=t0+k0*sec,tb=t0+k1*sec;
+      if(v0==v1&&i)continue;const n=Math.max(1,Math.min(24,Math.ceil((tb-ta)/.015)));for(let j=1;j<=n;j++)MET.tabOut.push([r(ta+(tb-ta)*j/n),3,ch,0,v0+(v1-v0)*j/n])}
+    if(tout)MET.ring[k]=[ch,key];else MET.tabOut.push([r(a+Math.max(.03,d*sec*.97)),1,ch,key,0])})}
 function tabVolSend(){if(STUDIO_APP)studioSend({action:'tabVol',v:+(MC().tabVol??.8)})}
 function setHearTab(ex,on){ex.tabSound=on;save();render();if(TABWIN.open)tabSend({type:'sound',on:hearTab(ex),can:tabOn(ex)&&STUDIO_APP,vol:+(MC().tabVol??.8)})}
 // Studio gets its own copy of your samples (from this page's sample store) to play them itself
@@ -1722,10 +1774,10 @@ function metPump(){
   if(!MET.on||(!MET.eng&&!actx))return;const M=MC(),now=mNow(),ahead=MET.eng?.25:.12;
   if(MET.next<now-.2)MET.next=now+.05;
   while(MET.next<now+ahead){
-    if(MET.step==0){if(CURVE.on&&!CURVE.paused)curveBar();MET.bar=tabBarStart();playTabBar(MET.bar,MET.next)}   // a new bar (from the tab when it's in use)
+    if(MET.step==0){if(CURVE.on&&!CURVE.paused)curveBar();else if(CURVE.hold&&CURVE.ex==T.ex)holdBar();MET.bar=tabBarStart();playTabBar(MET.bar,MET.next)}   // a new bar (from the tab when it's in use)
     const B=MET.bar,sub=B?B.sub:M.sub,n=(B?B.beats:M.beats)*sub,i=MET.step%n,P=B?B.pat:M.pat;const dur=60/(metTempo()*(B?B.mult:1))/sub;
-    const gr=CURVE.on&&CURVE.counting;
-    if(CURVE.on&&(CURVE.counting||CURVE.first)){if(CURVE.counting&&i%sub==0)readyClick(MET.next,i==0)}
+    const gr=(CURVE.on||CURVE.hold)&&CURVE.counting;
+    if(gr||CURVE.on&&CURVE.first){if(gr&&i%sub==0)readyClick(MET.next,i==0)}
     else for(const v of['p','s','m'])if(P[v][i])voice(v,MET.next);
     MET.q.push({i,t:MET.next,g:gr,tb:B&&!gr?B.bar:-1,f:i/n,sub,B:!!B,bpm:metTempo()*(B?B.tr:1)});MET.next+=dur;MET.step=(i+1)%n}
   if(MET.eng)engFlush()}
@@ -1746,7 +1798,7 @@ function lightStep(i,q){MET.lit.forEach(e=>e.classList.remove('now'));const M=MC
 function metStart(){
   if(!usesMet(exById(T.ex)))return;   // metronome switched off for this exercise: no clicks and no beat lights
   const a=audio(),eng=engReady();if(!a&&!eng)return;MET.eng=eng;if(eng)engSyncSamples();else loadSamples();
-  MET.on=true;MET.step=0;MET.next=mNow()+(eng?.15:.08);MET.q=[];TABPTR=null;MET.bar=null;MET.tabProg=null;
+  MET.on=true;MET.step=0;MET.next=mNow()+(eng?.15:.08);MET.q=[];TABPTR=null;MET.bar=null;MET.tabProg=null;MET.ring={};MET.tabLast=null;
   if(eng){const ex=exById(T.ex);if(hearTab(ex))tabNotes(ex);tabVolSend()}
   if(!MET.w){try{MET.w=new Worker(URL.createObjectURL(new Blob(["let t=null;onmessage=e=>{clearInterval(t);if(e.data=='start')t=setInterval(()=>postMessage(0),25)}"],{type:'text/javascript'})));MET.w.onmessage=metPump}catch(e){MET.w=null}}
   if(MET.w)MET.w.postMessage('start');else MET.iv=setInterval(metPump,25);
@@ -1758,8 +1810,22 @@ const PCTS=[70,75,80,85,90,95,100,105,110];
 let LADSTART=null;
 const CURVE={on:false,hold:false,counting:false,steps:[],pcts:[],idx:0,bar:0,bars:4,ready:1,readyBar:0,first:true,ref:0,max:0,last:null,top:0};
 function curveMaxOf(ex){if(!ex)return null;const g=exGoal(ex);return ex.curveMax||(g?g*1.1:null)}
-function curveSteps(ex){const max=curveMaxOf(ex);if(!max)return null;const ref=max/1.1;
-  const pcts=PCTS.concat([105,100,95,90]);return{steps:pcts.map(p=>Math.round(ref*p/100)),pcts,ref,max:Math.round(max)}}
+// each exercise's own ladder: where it starts (% of 100%), its step, and optionally smaller steps near the top.
+// It always goes up to 110% (the ladder max) and comes back down to 90% in 5% steps (or the step, if bigger).
+function ladCfg(ex){return{lo:+(ex&&ex.ladLo||70),st:+(ex&&ex.ladStep||5),ff:+(ex&&ex.ladFineFrom||0),fs:+(ex&&ex.ladFine||2.5)}}
+function curveSteps(ex){const max=curveMaxOf(ex);if(!max)return null;const ref=max/1.1,{lo,st,ff,fs}=ladCfg(ex),R=x=>Math.round(x*100)/100,E=1e-6;
+  const up=[];let p=Math.min(lo,105);
+  while(p<110-E&&up.length<200){up.push(R(p));const fine=ff&&p>=ff-E;let q=p+(fine?Math.min(fs,st):st);if(ff&&!fine&&q>ff+E)q=ff;p=q}
+  up.push(110);const dn=[],ds=Math.max(5,st);for(let q=110-ds;q>90+E;q-=ds)dn.push(R(q));dn.push(90);
+  const pcts=[],steps=[];up.concat(dn).forEach((x,i)=>{const v=Math.round(ref*x/100);if(i&&v==steps[steps.length-1]&&i!=up.length)return;pcts.push(x);steps.push(v)});
+  return{steps,pcts,ref,max:Math.round(max),up:pcts.indexOf(110)}}
+// the ladder's settings changed while it runs (or holds at the end): carry on with the new tempos from the same place
+function ladApply(){const ex=exById(T.ex),C=CURVE;if(!ex||!(C.on||C.hold)||C.ex!=T.ex)return;const c=curveSteps(ex);if(!c)return;
+  C.repReady=exRepReady(ex);C.ready=exReady(ex);C.bars=curveBarsVal();
+  if(C.hold){Object.assign(C,{steps:c.steps,pcts:c.pcts,ref:c.ref,max:c.max,idx:c.steps.length-1});setTempo(c.steps[c.steps.length-1]);return renderCurve()}
+  const cur=C.pcts[Math.min(C.idx,C.pcts.length-1)],down=C.idx>C.pcts.indexOf(110);let j=0,b=1e9;
+  c.pcts.forEach((x,i)=>{if((i>c.up)!=down)return;const d=Math.abs(x-cur);if(d<b){b=d;j=i}});
+  Object.assign(C,{steps:c.steps,pcts:c.pcts,ref:c.ref,max:c.max,idx:j,jump:0});setTempo(c.steps[j]);renderCurve()}
 function ladderRef(ex){if((CURVE.on||CURVE.hold)&&CURVE.ex==T.ex)return CURVE.ref;return exGoal(ex)}
 function renderLadder(){} // the ladder's step buttons were removed in 2.1
 function exReady(ex){return +((ex&&ex.readyBars)??MC().readyBars??1)}
@@ -1769,7 +1835,7 @@ function curveLenVal(){const ex=exById(T.ex);return tabOn(ex)?tabLen(ex):(ex&&ex
 function ladderMinutes(c){const M=MC(),ex=exById(T.ex),len=curveLenVal(),reps=curveBarsVal(),rd=exReady(ex),rr=exRepReady(ex),bars=rd+reps*len+(reps-1)*rr;
   return c.steps.reduce((s,b)=>s+bars*M.beats*60/b,0)/60}
 function renderCurve(){const ex=exById(T.ex),c=curveSteps(ex),b=$('#curveGo'),act=CURVE.on||CURVE.hold;
-  if(document.activeElement!=$('#curveBars'))$('#curveBars').value=(ex&&ex.curveBars)||4;$('#curveReady').value=String(exReady(ex));$('#curveRepReady').value=String(exRepReady(ex));
+  if(document.activeElement!=$('#curveBars'))$('#curveBars').value=(ex&&ex.curveBars)||4;$('#curveReady').value=String(exReady(ex));{const L=ladCfg(ex);$('#ladLo').value=String(L.lo);$('#ladStep').value=String(L.st);$('#ladFineFrom').value=String(L.ff);$('#ladFine').value=String(L.fs)}$('#curveRepReady').value=String(exRepReady(ex));
   b.textContent=CURVE.on?(CURVE.paused?'■ End ladder':'■ Stop ladder'):CURVE.hold?'■ End ladder':'▶ Tempo ladder';b.classList.toggle('primary',act);b.disabled=!c&&!act;
   renderMetBtn();if(act)return curveInfo();
   $('#curveCtl').hidden=true;
@@ -1777,7 +1843,7 @@ function renderCurve(){const ex=exById(T.ex),c=curveSteps(ex),b=$('#curveGo'),ac
   $('#curveInfo').textContent='';
   const mn=ladderMinutes(c);$('#ladSum').textContent='up to '+c.max+' BPM · ~'+(mn<1?'1':Math.round(mn))+' min'}
 function curveInfo(){const C=CURVE;let t;
-  if(C.hold)t='Finished — holding at 90% ('+C.steps[C.steps.length-1]+' BPM). Press End ladder to stop.';
+  if(C.hold)t='Finished — holding at 90% ('+C.steps[C.steps.length-1]+' BPM)'+(C.counting?' · count-in ('+C.readyBar+' of '+C.readyN+')':'')+'. Press End ladder to stop.';
   else if(C.first)t='Starting…';
   else if(C.paused)t='Paused · '+C.pcts[C.idx]+'% · '+C.steps[C.idx]+' BPM · repeat '+C.rep+' of '+C.bars;
   else if(C.jump){const k=Math.max(0,Math.min(C.steps.length-1,C.idx+C.jump));t=C.pcts[C.idx]+'% · '+C.steps[C.idx]+' BPM · going to '+C.pcts[k]+'% at the next measure'}
@@ -1787,8 +1853,8 @@ function curveInfo(){const C=CURVE;let t;
   $('#curvePrev').disabled=C.idx+(C.jump||0)<=0&&!C.paused}
 function setTempo(v){$('#bpm').value=v;renderLadPanel()}
 function curveStart(){const ex=exById(T.ex),c=curveSteps(ex);if(!c)return;
-  const s0=LADSTART&&LADSTART.ex==T.ex&&LADSTART.i<c.steps.length?LADSTART.i:0;LADSTART=null;
-  Object.assign(CURVE,{on:true,hold:false,counting:false,steps:c.steps,pcts:c.pcts,ref:c.ref,max:c.max,idx:s0,start:s0,bar:0,bars:curveBarsVal(),len:curveLenVal(),rep:1,paused:false,resume:false,stay:false,jump:0,repReady:exRepReady(ex),kind:'tempo',readyN:0,ready:exReady(ex),readyBar:0,first:true,top:0,ex:T.ex,t0:Date.now()});
+  const ok=LADSTART&&LADSTART.ex==T.ex&&LADSTART.i<c.steps.length,s0=ok?LADSTART.i:0,st0=ok&&!!LADSTART.stay;LADSTART=null;
+  Object.assign(CURVE,{on:true,hold:false,counting:false,steps:c.steps,pcts:c.pcts,ref:c.ref,max:c.max,idx:s0,start:s0,bar:0,bars:curveBarsVal(),len:curveLenVal(),rep:1,paused:false,resume:false,stay:st0,jump:0,repReady:exRepReady(ex),kind:'tempo',readyN:0,ready:exReady(ex),readyBar:0,first:true,top:0,ex:T.ex,t0:Date.now()});
   setTempo(c.steps[s0]);renderLadder();
   if(MET.on){engClear();MET.step=0;MET.q=[];MET.next=mNow()+(MET.eng?.15:.08)}else metStart();
   if(!running())startPause();
@@ -1810,7 +1876,12 @@ function curveBar(){const C=CURVE;
     if(C.rep<C.bars||C.stay){C.rep++;if(C.repReady>0){C.counting=true;C.kind='rep';C.readyN=C.repReady;C.readyBar=1}else C.bar=1}
     else{C.idx++;if(C.idx>=C.steps.length){curveDone();return}stepStart()}}
   curveInfo()}
-function curveDone(){const C=CURVE;C.on=false;C.hold=true;setTempo(C.steps[C.steps.length-1]);C.last={ex:C.ex,t:C.t0,top:C.top,done:true,endTempo:C.steps[C.steps.length-1]};renderCurve()}
+// the ladder is done: it keeps playing at the last tempo, with the count-in between repeats like before
+function curveDone(){const C=CURVE;C.on=false;C.hold=true;C.rep=1;if(C.repReady>0){C.counting=true;C.kind='rep';C.readyN=C.repReady;C.readyBar=1}else{C.counting=false;C.bar=1}setTempo(C.steps[C.steps.length-1]);C.last={ex:C.ex,t:C.t0,top:C.top,done:true,endTempo:C.steps[C.steps.length-1]};renderCurve()}
+function holdBar(){const C=CURVE;
+  if(C.counting){if(++C.readyBar>C.readyN){C.counting=false;C.bar=1}}
+  else if(++C.bar>C.len){C.rep++;if(C.repReady>0){C.counting=true;C.kind='rep';C.readyN=C.repReady;C.readyBar=1}else C.bar=1}
+  curveInfo()}
 function curveEnd(){const C=CURVE,was=C.on;C.on=false;C.hold=false;C.counting=false;C.paused=false;if(was)C.last={ex:C.ex,t:C.t0,top:C.top,done:false,endTempo:num($('#bpm').value)};
   if(MET.on)metStop();if(running())pause();renderTimer();const ex=exById(T.ex);renderLadder();renderCurve()}
 function curveCancel(){const C=CURVE;if(!C.on&&!C.hold)return;const was=C.on;C.on=false;C.hold=false;C.counting=false;C.paused=false;
@@ -1844,13 +1915,17 @@ function renderLadPanel(){const ex=exById(T.ex),pn=$('#ladPanel');if(!pn)return;
     bars.onclick=e=>{const b=e.target.closest('.col');if(b)setTempo(+b.dataset.v)};return}
   const c=curveSteps(ex);if(!c){big.textContent='—';sub.textContent='Set a goal or a ladder max';setBars(bars,'');return}
   const C=CURVE,act=(C.on||C.hold)&&C.ex==T.ex,pre=!act&&LADSTART&&LADSTART.ex==T.ex&&LADSTART.i<c.steps.length?LADSTART.i:-1,idx=act?(C.hold?c.steps.length:C.idx):-1;
-  setBars(bars,c.pcts.map((p,i)=>'<span class="col" data-i="'+i+'" title="'+p+'% · '+c.steps[i]+' BPM"><i class="'+(!act?(i==pre?'cur':''):i<idx?'done':i==idx?(C.stay?'hold':'cur'):'')+'" style="height:'+Math.round(p/110*58)+'px"></i><b>'+p+'</b></span>').join(''));
-  if(!act){big.textContent=c.pcts[pre<0?0:pre]+'%';sub.textContent=(pre>0?'start here':'first tempo')+' · max '+c.max+' BPM'}
+  const nC=c.pcts.length,dense=nC>16,cw=dense?Math.max(8,Math.floor(380/nC)):21,lab=p=>!dense||p%10==0||p==c.pcts[0];bars.classList.toggle('dense',dense);
+  const preHold=pre>=0&&LADSTART.stay;
+  setBars(bars,c.pcts.map((p,i)=>'<span class="col" data-i="'+i+'" style="width:'+cw+'px" title="'+p+'% · '+c.steps[i]+' BPM"><i class="'+(!act?(i==pre?(preHold?'hold':'cur'):''):i<idx?'done':i==idx?(C.stay?'hold':'cur'):'')+'" style="height:'+Math.round(p/110*58)+'px"></i><b>'+(lab(p)?p:'')+'</b></span>').join(''));
+  if(!act){big.textContent=c.pcts[pre<0?0:pre]+'%';big.classList.toggle('hold',preHold);sub.innerHTML=(preHold?'<span style="color:#60a5fa;font-weight:600">hold here</span>':pre>0?'start here':'first tempo')+' · max '+c.max+' BPM'}
   else if(C.hold){big.textContent='90%';sub.textContent='ladder done · Stop to end'}
   else{big.textContent=(C.paused?'Paused · ':'')+C.pcts[C.idx]+'%';sub.innerHTML=(C.stay?'<span style="color:#60a5fa;font-weight:600">holding</span>':'ladder step')+' · max '+c.max+' BPM';
     reps.innerHTML=Array.from({length:C.bars},(_,k)=>'<i class="'+(k<C.rep-(C.counting&&C.kind!='rep'?1:0)&&!(C.counting&&C.kind=='tempo')?'f':'')+'"></i>').join('')}
   bars.onclick=e=>{const b=e.target.closest('.col');if(!b)return;const i=+b.dataset.i;
-    if(!CURVE.on){if(CURVE.hold&&CURVE.ex==T.ex)return;LADSTART={ex:T.ex,i};setTempo(c.steps[i]);return}
+    // before it plays: click a tempo to start there; click it again (or double-click) to hold at it from the start
+    if(!CURVE.on){if(CURVE.hold&&CURVE.ex==T.ex)return;if(LADSTART&&LADSTART.ex==T.ex&&LADSTART.i==i){LADSTART.stay=!LADSTART.stay;renderLadPanel();return}
+      LADSTART={ex:T.ex,i,stay:false};setTempo(c.steps[i]);return}
     if(i==CURVE.idx+(CURVE.jump||0)&&!CURVE.paused){CURVE.stay=!CURVE.stay;renderLadPanel();return}
     curveSkip(i-(CURVE.idx+(CURVE.jump||0)));renderLadPanel()}}
 function renderMetTempo(){renderLadPanel()}
@@ -1908,10 +1983,13 @@ selAll($('#bpm'));selAll($('#curveBars'));selAll($('#exLen'));selAll($('#exMax')
 $('#ladSec').addEventListener('toggle',()=>{const o=$('#ladSec').open;if((D.settings.ladOpen!==false)!=o){D.settings.ladOpen=o;save()}});
 $('#exLen').oninput=e=>{const ex=exById(T.ex),v=Math.round(num(e.target.value)||0);if(ex&&v>0){ex.lenBars=Math.min(64,v);save();if(CURVE.on)CURVE.len=ex.lenBars}};
 $('#exLen').onchange=e=>{const ex=exById(T.ex);if(!ex)return;e.target.value=ex.lenBars||1;renderCurve()};
-$('#exMax').onchange=e=>{const ex=exById(T.ex);if(!ex)return;const v=num(e.target.value);ex.curveMax=v>0?Math.round(v*100)/100:null;save();renderCurve();toast(ex.curveMax?'Ladder max set to '+trim(ex.curveMax)+' BPM':'Ladder max cleared — the ladder will top out at the goal + 10%')};
+$('#exMax').onchange=e=>{const ex=exById(T.ex);if(!ex)return;const v=num(e.target.value);ex.curveMax=v>0?Math.round(v*100)/100:null;save();ladApply();renderCurve();toast(ex.curveMax?'Ladder max set to '+trim(ex.curveMax)+' BPM':'Ladder max cleared — the ladder will top out at the goal + 10%')};
 for(const id of ['exLen','exMax','curveBars'])$('#'+id).addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();e.target.blur()}});
 $('#curveGo').onclick=()=>{audio();(CURVE.on||CURVE.hold)?curveEnd():curveStart()};
 $('#curveReady').onchange=e=>{const ex=exById(T.ex);if(!ex)return;ex.readyBars=+e.target.value;save();if(CURVE.on)CURVE.ready=ex.readyBars;renderCurve()};
+for(const [id,k] of [['ladLo','ladLo'],['ladStep','ladStep'],['ladFineFrom','ladFineFrom'],['ladFine','ladFine']])
+  $('#'+id).onchange=e=>{const ex=exById(T.ex);if(!ex)return;ex[k]=+e.target.value;save();LADSTART=null;ladApply();renderCurve()};
+$('#curveRepReady').addEventListener('change',()=>ladApply());
 $('#curvePrev').onclick=()=>curveSkip(-1);$('#curveNext').onclick=()=>curveSkip(1);
 $('#curveStay').onclick=()=>{CURVE.stay=!CURVE.stay;curveInfo()};
 $('#curveRepReady').onchange=e=>{const ex=exById(T.ex);if(!ex)return;ex.repReady=+e.target.value;save();if(CURVE.on)CURVE.repReady=ex.repReady;renderCurve()};
