@@ -13,6 +13,7 @@ window.STUDIO_CHANGES = [
     'Tempo ladder: when it finishes and keeps going, it uses the count-in between repeats.',
     'Tempo ladder: before you press Play, click a tempo to start there, and click it again (or double-click) to hold at it.',
     'Hear tab: bends now bend, also on notes tied over a bar line, and each string bends on its own. A looped bar that ends with a tied note restarts cleanly.',
+    'Hear tab: hammer-ons and pull-offs play legato (the note keeps ringing and changes pitch) instead of being picked, and vibrato wobbles the pitch.',
     'Practice: drag the exercises in \u201cStill to practice today\u201d into the order you want. A routine keeps its own order.',
     'Exercises: a Share button saves the ticked exercises, or the routine you have open, as a file anyone can load.'
   ]],

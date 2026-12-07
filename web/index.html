@@ -1715,15 +1715,21 @@ async function buildTabNotes(ex,k){
     // Each string plays on its own channel, so a bend only bends that string. A tied note sounds for the whole
     // tie (its bends included); a tie into the next bar is marked, and that bar carries it on only when it's the
     // bar played next (not when a bar loops back to itself).
+    // Hammer-ons and pull-offs on the same string in the same bar aren't picked again: the note keeps sounding and
+    // its pitch steps to the next fret, like legato on a real guitar. Vibrato wobbles the pitch.
     const barOf=n=>n.beat.voice.bar.index,BM=60;
+    const hpNext=x=>{const y=x.isHammerPullOrigin?x.hammerPullDestination:null;return y&&!y.isDead&&y.string==x.string&&barOf(y)==barOf(x)&&Math.abs(y.realValue-x.realValue)<=11&&!x.isTieOrigin?y:null};
     tr.staves.forEach(st=>st.bars.forEach((bar,bi)=>bar.voices.forEach(v=>v.beats.forEach(bt=>{if(bt.isRest||!bars[bi])return;
       bt.notes.forEach(n=>{if(n.isDead)return;const tin=n.isTieDestination&&n.tieOrigin&&barOf(n.tieOrigin)!=bi;if(n.isTieDestination&&!tin)return;
-        const vel=Math.min(1,.35+.08*(+n.dynamics||5))*(n.isGhost?.6:1),bends=[];let x=n,end=0,tout=false,g=0;
-        while(x&&g++<64){const b=x.beat,s0=b.playbackStart,du=b.playbackDuration;
-          if(x.hasBend&&x.bendPoints)x.bendPoints.forEach(p=>bends.push([s0+du*Math.min(1,p.offset/BM),p.value/2]));
-          end=s0+du;const y=x.isTieOrigin?x.tieDestination:null;if(!y)break;if(barOf(y)!=bi){tout=true;break}x=y}
+        if(n.hammerPullOrigin&&hpNext(n.hammerPullOrigin)===n)return;   // played by the note it's hammered or pulled from
+        const vel=Math.min(1,.35+.08*(+n.dynamics||5))*(n.isGhost?.6:1),bends=[],vib=[];let x=n,end=0,tout=false,g=0,last=0;
+        while(x&&g++<64){const b=x.beat,s0=b.playbackStart,du=b.playbackDuration,base=x.realValue-n.realValue;
+          if(x!==n&&!x.isTieDestination){bends.push([s0,last]);last=base;bends.push([s0,base])}   // a hammer-on or pull-off: step to its pitch
+          if(x.hasBend&&x.bendPoints)x.bendPoints.forEach(p=>{last=base+p.value/2;bends.push([s0+du*Math.min(1,p.offset/BM),last])});
+          const vb=x.vibrato||b.vibrato;if(vb)vib.push([s0,s0+du,vb==2?.45:.2]);
+          end=s0+du;const y=x.isTieOrigin?x.tieDestination:hpNext(x);if(!y)break;if(barOf(y)!=bi){tout=true;break}x=y}
         let d=end-bt.playbackStart;if(!tout&&(n.isPalmMute||n.isStaccato))d=Math.min(d,bt.playbackDuration*.5);
-        bars[bi].push([bt.playbackStart,d,n.realValue,vel,Math.max(0,(n.string||1)-1)%8,tin,tout,bends.length?bends:null])})}))));
+        bars[bi].push([bt.playbackStart,d,n.realValue,vel,Math.max(0,(n.string||1)-1)%8,tin,tout,bends.length?bends:null,vib.length?vib:null])})}))));
     TABN[k]={ready:true,bars,ticks,program:tr.playbackInfo.program|0,perc:!!tr.isPercussion}}
   catch(e){TABN[k]={ready:true,bars:[],ticks:[],program:0,failed:true}}}
 // the bar B (from tabBarStart) starting at t0 on the engine's clock
@@ -1737,11 +1743,18 @@ function playTabBar(B,t0){const ex=exById(T.ex);
   MET.tabLast=notes&&ticks?B.bar:null;if(!notes||!ticks)return;
   const sec=B.beats*60/(metTempo()*B.mult)/ticks;
   if(MET.tabProg!==N.program){MET.tabProg=N.program;for(let c=0;c<8;c++)MET.tabOut.push([r(t0-.003),2,c,N.program,0])}
-  notes.forEach(([tk,d,key,vel,ch,tin,tout,bends])=>{const a=t0+tk*sec,k=ch+':'+key,on=!goOn.has(k);
+  notes.forEach(([tk,d,key,vel,ch,tin,tout,bends,vib])=>{const a=t0+tk*sec,k=ch+':'+key,on=!(tin&&goOn.has(k));
     if(on){MET.tabOut.push([r(a-.001),3,ch,0,bends&&bends[0][0]<=tk+1?bends[0][1]:0],[r(a),0,ch,key,vel])}
-    // a bend: the pitch moves smoothly from point to point
-    if(bends)for(let i=0;i+1<bends.length;i++){const [k0,v0]=bends[i],[k1,v1]=bends[i+1],ta=t0+k0*sec,tb=t0+k1*sec;
-      if(v0==v1&&i)continue;const n=Math.max(1,Math.min(24,Math.ceil((tb-ta)/.015)));for(let j=1;j<=n;j++)MET.tabOut.push([r(ta+(tb-ta)*j/n),3,ch,0,v0+(v1-v0)*j/n])}
+    // bends glide from point to point, hammer-ons and pull-offs step, vibrato wobbles: the pitch every ~12 ms
+    if(bends||vib){const pts=bends||[],at=t=>{let v=null;for(let i=0;i<pts.length;i++){const [k0,v0]=pts[i];if(k0>t)break;const nx=pts[i+1];
+          v=nx&&nx[0]>t&&nx[0]>k0?v0+(nx[1]-v0)*(t-k0)/(nx[0]-k0):v0}return v},
+        wob=t=>{let w=0;if(vib)for(const [s0,s1,dep] of vib)if(t>=s0&&t<s1)w+=dep*Math.sin(2*Math.PI*5.5*(t-s0)*sec);return w};
+      const ts=new Set();const step=Math.max(1,.012/sec);for(let t=tk;t<tk+d;t+=step)ts.add(Math.round(t));pts.forEach(p=>{if(p[0]>=tk&&p[0]<tk+d)ts.add(p[0])});
+      // a note carried on from the bar before keeps the bend it had there
+      const CB=MET.chB||(MET.chB={});let prev=null,base0=on?(bends&&bends[0][0]<=tk+1?bends[0][1]:0):(CB[ch]||0);
+      [...ts].sort((x,y)=>x-y).forEach(t=>{const bv=at(t);if(bv==null&&!vib)return;const bb=bv??base0;CB[ch]=bb;const v=Math.round((bb+wob(t))*1000)/1000;
+        if(v!==prev){MET.tabOut.push([r(t0+t*sec),3,ch,0,v]);prev=v}})}
+    else if(on)(MET.chB||(MET.chB={}))[ch]=0;
     if(tout)MET.ring[k]=[ch,key];else MET.tabOut.push([r(a+Math.max(.03,d*sec*.97)),1,ch,key,0])})}
 function tabVolSend(){if(STUDIO_APP)studioSend({action:'tabVol',v:+(MC().tabVol??.8)})}
 function setHearTab(ex,on){ex.tabSound=on;save();render();if(TABWIN.open)tabSend({type:'sound',on:hearTab(ex),can:tabOn(ex)&&STUDIO_APP,vol:+(MC().tabVol??.8)})}
