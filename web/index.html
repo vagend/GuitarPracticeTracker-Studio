@@ -1713,7 +1713,7 @@ function engFlush(){if(MET.out.length){studioSend({action:'metHits',hits:MET.out
 function engClear(){MET.out=[];MET.tabOut=[];MET.tabProg=null;MET.ring={};MET.tabLast=null;if(MET.eng)studioSend({action:'metClear'})}
 
 // ---- hearing the tab ----
-// Studio plays the tab in its audio engine with the free SoundFont (web/vendor/alphatab/soundfont), on the
+// Studio plays the tab in its audio engine with the free SoundFont (web/vendor/soundfont), on the
 // metronome's clock: at the start of each bar the page sends that bar's notes with their times, worked out
 // from the tempo the metronome is playing that bar at. So the tab follows the tempo you set, the tab's tempo
 // changes and the tempo ladder, and is silent during count-ins. It needs Studio's audio engine (not Web Audio).

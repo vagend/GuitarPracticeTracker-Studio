@@ -448,7 +448,7 @@ public:
         web->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
 
         loadExercisePlugins();
-        engine.tabSynth.load (getWebFolder().getChildFile ("vendor/alphatab/soundfont/sonivox.sf2"));
+        engine.tabSynth.load (getWebFolder().getChildFile ("vendor/soundfont/MuseScore_General-guitars.sf3"));
 
         engine.knownPlugins.addChangeListener (this);
         engine.deviceManager.addChangeListener (this);
