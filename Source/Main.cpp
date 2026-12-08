@@ -692,7 +692,17 @@ private:
             if (found == nullptr)
             {
                 engine.removePlugin();
-                message = "Couldn't find " + entry.getProperty ("name", "this exercise's plugin").toString() + ". Scan for plugins in Settings.";
+                // Say it once per exercise and plugin (a shared routine's plugin you don't own would
+                // otherwise nag every time). It still loads by itself if you install it and scan later.
+                auto noted = juce::StringArray::fromLines (settings.getValue ("missingPluginsNoted"));
+                const auto key = exId + "|" + pluginId;
+                if (! noted.contains (key))
+                {
+                    noted.add (key);
+                    settings.setValue ("missingPluginsNoted", noted.joinIntoString ("\n"));
+                    settings.saveIfNeeded();
+                    message = "Couldn't find " + entry.getProperty ("name", "this exercise's plugin").toString() + ". Scan for plugins in Settings.";
+                }
             }
             else
             {
