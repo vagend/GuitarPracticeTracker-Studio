@@ -343,6 +343,17 @@ public:
         if (onClose) onClose();
     }
 
+    // On Windows the window can be in front while the web page inside it doesn't have the keyboard
+    // (just opened, or activated from the title bar or taskbar), so its shortcuts did nothing until
+    // you clicked into it. Hand the keyboard to content that wants it whenever the window is activated.
+    void activeWindowStatusChanged() override
+    {
+        DocumentWindow::activeWindowStatusChanged();
+        if (isActiveWindow())
+            if (auto* c = getContentComponent(); c != nullptr && c->getWantsKeyboardFocus() && ! c->hasKeyboardFocus (true))
+                c->grabKeyboardFocus();
+    }
+
 private:
     std::function<void()> onClose;
 };
@@ -1387,6 +1398,7 @@ private:
                            });
         tabWeb = std::make_unique<StudioWebView> (options);
         tabWeb->setSize (1100, 720);
+        tabWeb->setWantsKeyboardFocus (true);   // so S, Space and Esc work as soon as the window is in front
         tabWindow = std::make_unique<ToolWindow> ("Tab", tabWeb.get(), false, [self]
         {
             juce::MessageManager::callAsync ([safe = self] { if (safe != nullptr) safe->closeTabWindow (true); });

@@ -8,6 +8,7 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.3', 'Dec 8, 2026', [
+    'Tab window: S (Select bars), Space and Esc work as soon as the window is in front, and right after you use one of its dropdowns.',
     'Tab window: the controls at the top stay in view when you scroll down a long tab.',
     'Tempo ladder: each exercise sets where its ladder starts (down to 40%), its step (10% to 1%), and its own step from 100% to 110% (5% to 1%).',
     'Tempo ladder: every bar is labeled; with many steps the ladder scrolls sideways.',

@@ -124,7 +124,7 @@ function setPicking(on){picking=on;$('pick').classList.toggle('on',on);$('pick')
 $('pick').onclick=()=>setPicking(!picking);
 addEventListener('keydown',e=>{if(e.key=='Escape'&&picking)setPicking(false)});
 // S: Select bars (as the underlined S on the button shows)
-addEventListener('keydown',e=>{if(e.key.toLowerCase()!='s'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)||$('pick').disabled||$('wrap').hidden)return;e.preventDefault();setPicking(!picking)});
+addEventListener('keydown',e=>{if(e.key.toLowerCase()!='s'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(SELECT|TEXTAREA)$/.test(e.target.tagName)||(e.target.tagName=='INPUT'&&e.target.type!='range')||$('pick').disabled||$('wrap').hidden)return;e.preventDefault();setPicking(!picking)});
 $('at').addEventListener('pointerdown',e=>{if(e.button!==0||!S.bars.length||!picking)return;const r=$('at').getBoundingClientRect(),i=barAt(e.clientX-r.left,e.clientY-r.top);if(i<0)return;
   const cur=selRange();drag={a:e.shiftKey&&cur?cur.from:i};S.sel={from:Math.min(drag.a,i),to:Math.max(drag.a,i)};drawMarks();status();$('at').setPointerCapture(e.pointerId)});
 $('at').addEventListener('pointermove',e=>{if(!drag)return;const r=$('at').getBoundingClientRect(),i=barAt(e.clientX-r.left,e.clientY-r.top);if(i<0)return;
@@ -157,6 +157,8 @@ function sndList(){const t=S.score&&S.score.tracks[S.track],p=t?t.playbackInfo.p
   $('tsnd').value=S.prog==null?'':String(S.prog)}
 $('tsnd').onchange=e=>{S.prog=e.target.value===''?null:+e.target.value;send({type:'tabProg',ex:S.ex,p:S.prog})};
 function sound(on,can,vol){const b=$('sound'),v=$('tvol');if(can!=null){b.hidden=!can;v.hidden=!can;$('tsnd').hidden=!can}v.disabled=!on;if(vol!=null&&document.activeElement!==v)v.value=vol;b.classList.toggle('off',!on);b.title=on?'Hear the tab: on (click to turn off)':'Hear the tab: off (click to turn on)'}
+// a dropdown keeps the keyboard after you pick from it, which blocked S and Space: let go once a choice is made
+for(const s of document.querySelectorAll('.bar select'))s.addEventListener('change',()=>s.blur());
 addEventListener('keydown',e=>{if(e.code!='Space'||e.repeat||e.target.tagName=='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();$('play').click()});
 function transport(m){$('play').textContent=m.playing?'⏸ Pause':'▶ Play';$('stop').disabled=!m.canStop}
 
