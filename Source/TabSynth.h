@@ -19,7 +19,9 @@
  #pragma warning (push, 0)
 #endif
 #define STB_VORBIS_NO_STDIO
+#define STB_VORBIS_HEADER_ONLY   // declarations only; the code is compiled in Source/StbVorbis.c
 #include "vendor/stb_vorbis/stb_vorbis.c"   // reads the compressed (.sf3) SoundFont
+#undef STB_VORBIS_HEADER_ONLY
 #define TSF_IMPLEMENTATION
 #define TSF_NO_STDIO
 #include "vendor/TinySoundFont/tsf.h"
