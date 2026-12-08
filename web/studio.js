@@ -20,7 +20,14 @@ window.STUDIO_CHANGES = [
     'Practice: the timer and its buttons sit in a bar under the menu and stay in view while you scroll. Leaving the Practice page pauses it; “Paused” at the top right takes you back.',
     'Practice: pick a routine right on the Exercise card.',
     'The menu is now Practice, Fretboard, Exercises, Log, Stats. Mixer and Mute input line up with it.',
-    'Exercises: a Share button saves the ticked exercises, or the routine you have open, as a file anyone can load.'
+    'Exercises: a Share button saves the ticked exercises, or the routine you have open, as a file anyone can load.',
+    'Hear tab: better guitar sound. Tabs now play with MuseScore General\u2019s guitars, basses and drums (free, MIT licence).',
+    'Hear tab: a Sound menu in the tab window plays the tab as in the file (its Guitar Pro instrument) or with any guitar or bass. Each exercise keeps its choice.',
+    'Hear tab works with Metronome off: Play runs the tab without clicks.',
+    'A shared routine whose plugin you don\u2019t have says so once per exercise, not every time you open it.',
+    'Fretboard Trainer: the note score colors get stricter as you practice (2 s starts green; after 1,500 right answers it\u2019s red), and each box shows your last 10 right answers.',
+    'Fretboard Trainer: scale positions keep the whole neck in view with a box around the position. The left and right arrow keys move the box, or the chord shapes in Chord finder.',
+    'Fretboard Trainer: Mute guitar is in the top bar, on every tab.'
   ]],
   ['0.9.1', 'Dec 3, 2026', [
     'Fretboard Trainer: new Scales tab. 12 scales in any key, on the whole neck (pick the strings) or in boxes and 3-notes-per-string positions. Show them, name the notes, find them, or play them on your guitar.',
