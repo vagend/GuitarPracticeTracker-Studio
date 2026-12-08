@@ -97,6 +97,11 @@ svg.tmeter{display:block;width:100%;max-width:420px;margin:6px auto;height:auto}
 button.linkish{background:none;border:0;color:var(--mut);font-size:13px;padding:4px 0;cursor:pointer;text-decoration:underline dotted}
 .tstr div.hit{background:var(--ok);border-color:var(--ok);color:var(--accfg)}
 .ok{color:var(--ok)}
+.tbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1100px;margin:0 auto;padding:8px 0 10px}
+.tbar[hidden]{display:none}.tbar .sp{flex:1}
+.tbar .clock{font-size:36px;letter-spacing:-1px;margin:0 4px;min-width:96px;text-align:right}
+.tbar #clockSub:empty{display:none}
+.pill.paused{background:var(--card);color:var(--fg);border:1px solid var(--acc)}
 .pill{margin-left:auto;font:600 15px/1 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;background:var(--acc);color:var(--accfg);border:0;border-radius:999px;padding:7px 12px;cursor:pointer}
 .pill.paused{background:var(--soft);color:var(--fg);border:1px solid var(--line)}
 nav#tabs{display:flex;gap:2px;max-width:1100px;margin:6px auto 0;overflow-x:auto;scrollbar-width:none}
@@ -104,7 +109,7 @@ nav#tabs button{border:0;background:none;padding:9px 14px;border-bottom:3px soli
 nav#tabs button.on{color:var(--fg);border-bottom-color:var(--acc)}
 nav#tabs button,nav#tabs button.on{box-shadow:none;text-shadow:none}
 nav#tabs .tabgap{flex:1;min-width:12px}
-nav#tabs button.navmix{align-self:center;margin:0 0 0 6px;padding:7px 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--fg);font-weight:400}
+nav#tabs button.navmix{align-self:center;margin:0 0 3px 6px;padding:5px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--fg);font-weight:400}
 nav#tabs button.navmix.on{border-color:var(--acc)}
 #mixPop{position:fixed;z-index:80;width:320px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
 #mixPop h3{margin:0 0 10px;font:600 15px system-ui,sans-serif}
@@ -123,7 +128,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 /* Exercises: the column headings stay in view below the app's header while you scroll */
 .tscroll.sticky{overflow:visible}
 #exTable thead th{position:sticky;top:var(--hdrH,0px);z-index:3;background:var(--card)}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px}.grid2.one{grid-template-columns:minmax(0,1fr)}
 .grid2>.card{margin-bottom:0}
 .grid2.tools,#v-settings .grid2{align-items:start}
 @media(max-width:820px){.grid2{grid-template-columns:1fr}#v-practice .grid2:not(.tools)>.card:last-child{order:-1}}
@@ -146,9 +151,8 @@ label.f>*{color:var(--fg)}
 .chip.on{background:var(--acc);border-color:var(--acc);color:var(--accfg)}
 /* Practice › Today: the exercises scheduled for today and their time goals */
 .rtchip{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--soft);font-size:13px;font-weight:600;color:var(--fg)}
+.rtchip select{border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;color:var(--fg);padding:0 18px 0 0;min-width:0;box-shadow:none}
 .rtchip small{font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-size:10px}
-#miniClock{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;border-radius:999px;background:var(--card);border:1px solid var(--acc);box-shadow:0 4px 16px rgba(0,0,0,.18)}
-#miniClock[hidden]{display:none}body.mcOn{padding-bottom:72px}#miniClock .t{font:700 20px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer}#miniClock .ex{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .due{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;margin:0 0 6px;border-radius:10px;background:var(--soft);border:1px solid var(--line);cursor:pointer;color:var(--fg)}
 .due .grip{cursor:grab;color:var(--mut,#888);padding:0 2px;touch-action:none;user-select:none}.due.drag{opacity:.7;border-color:var(--acc)}
 .due .nm{flex:1;font-weight:600}.due .sub{font-weight:400}.due.done .nm::after{content:' ✓';color:var(--ok)}.due.cur{border-color:var(--acc)}
@@ -276,14 +280,25 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
   <nav id="tabs">
     <button data-v="practice" class="on">Practice</button>
     <button data-v="trainer">Fretboard</button>
-    <button data-v="log">Log</button>
     <button data-v="exercises">Exercises</button>
+    <button data-v="log">Log</button>
     <button data-v="stats">Stats</button>
     <span class="tabgap"></span>
     <button id="mixBtn" class="navmix" title="Volume of the metronome, your guitar, the tab and the chime" aria-expanded="false">Mixer</button>
     <button data-v="tuner">Tuner</button>
     <button data-v="settings">Settings</button>
   </nav>
+  <div class="tbar" id="tbar">
+    <div class="seg" id="tmode"><button data-m="up">Stopwatch</button><button data-m="down">Countdown</button></div>
+    <div class="clock" id="clock" title="Click to type a countdown: minutes (15), or minutes:seconds (12:30)">0:00</div>
+    <span class="sub" id="clockSub"></span>
+    <span class="sp"></span>
+    <button id="bStart" class="primary big">Start</button>
+    <button id="tbGo" class="primary" title="Play and pause the metronome and the practice timer (Space)">▶ Play</button>
+    <button id="tbStop" title="Stop the metronome and the timer (the time stays until you finish or discard)">■ Stop</button>
+    <button id="bFinish">Finish &amp; log</button>
+    <button id="bReset" class="danger">Discard</button>
+  </div>
 </header>
 
 <main>
@@ -295,13 +310,12 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
     <div class="tiles" id="todayTiles"></div>
   </div>
 
-  <div id="miniClock" hidden><span class="t" id="mcT" title="Back to the practice timer">0:00</span><span class="sub" id="mcM"></span><span class="sub ex" id="mcEx"></span><button id="mcGo" class="primary">▶ Play</button><button id="mcStop">■ Stop</button><button id="mcFin">Finish &amp; log</button></div>
   <div class="card" id="dueCard" hidden><div id="dueList"></div></div>
 
-  <div class="grid2">
+  <div class="grid2 one">
     <div class="card">
       <div class="row" style="margin-bottom:10px">
-        <h2 style="margin:0">Exercise</h2><span class="rtchip" id="rtName" title="The routine you have open (change it in Exercises)"></span>
+        <h2 style="margin:0">Exercise</h2><label class="rtchip" title="Open a routine, or all your exercises"><small>Routine</small><select id="rtSel2" aria-label="Routine"></select></label>
         <span class="sp"></span>
         <button id="openTab" hidden style="margin-right:8px">Open tab</button>
         <button id="editEx">Edit exercise</button>
@@ -328,19 +342,6 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
       <div id="fxSlot"></div>
     </div>
 
-    <div class="card">
-      <div class="row">
-        <div class="seg" id="tmode"><button data-m="up">Stopwatch</button><button data-m="down">Countdown</button></div>
-      </div>
-      <div class="clock" id="clock" title="Click to type a countdown: minutes (15), or minutes:seconds (12:30)">0:00</div>
-      <div class="sub" id="clockSub" style="text-align:center;min-height:20px"></div>
-      <div class="row center" style="margin-top:14px">
-        <button id="bStart" class="primary big">Start</button>
-        <button id="bFinish" class="big">Finish &amp; log</button>
-        <button id="bReset" class="danger">Discard</button>
-      </div>
-      <p class="sub" style="text-align:center;margin:12px 0 0"><span class="kbd">Space</span> plays and pauses · the metronome’s Play and Stop run this timer too</p>
-    </div>
   </div>
 
   <div class="card" id="logForm" hidden style="margin-top:16px;border-color:var(--acc)">
@@ -780,7 +781,9 @@ function exOptions(sel,{all,includeArchived,noTrainer,noSub}={}){
 
 // ---------- tabs ----------
 let view='practice';
-function show(v){if(!$('#v-'+v)||(v=='trainer'&&!trainerShown()))v='practice';if(view=='trainer'&&v!='trainer'&&typeof TR!='undefined')trainerLeave();if(v!='tuner'&&view=='tuner'&&typeof TU!='undefined'&&(TU.stream||TU.sg))tunStop();if(v=='tuner')setTimeout(tunAuto,0);if(v!='settings'&&typeof IN!='undefined'&&IN.stream)inStop();if(v=='settings'&&typeof inList=='function')setTimeout(inList,0);view=v;$$('.view').forEach(s=>s.hidden=s.id!='v-'+v);$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));
+function show(v){if(!$('#v-'+v)||(v=='trainer'&&!trainerShown()))v='practice';
+  // leaving Practice pauses the practice timer (and the metronome); the timer row only shows on Practice
+  if(view=='practice'&&v!='practice'&&typeof playing=='function'&&playing())transportPause();if($('#tbar'))$('#tbar').hidden=v!='practice';if(view=='trainer'&&v!='trainer'&&typeof TR!='undefined')trainerLeave();if(v!='tuner'&&view=='tuner'&&typeof TU!='undefined'&&(TU.stream||TU.sg))tunStop();if(v=='tuner')setTimeout(tunAuto,0);if(v!='settings'&&typeof IN!='undefined'&&IN.stream)inStop();if(v=='settings'&&typeof inList=='function')setTimeout(inList,0);view=v;$$('.view').forEach(s=>s.hidden=s.id!='v-'+v);$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));
   try{history.replaceState(null,'','#'+v)}catch(e){}render()}
 $$('#tabs button[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
 function render(){({practice:renderPractice,tuner:()=>{},trainer:loadTrainer,log:renderLog,exercises:renderExercises,stats:renderStats,settings:renderSettings})[view]();renderTimer()}
@@ -843,9 +846,9 @@ function renderTimer(){
   $('#bStart').textContent=running()?'Pause':(T.acc>0&&!T.done?'Resume':'Start');
   $('#bFinish').disabled=!(el>=1000||(ex0=>ex0&&!ex0.trainer)(exById(T.ex)));$('#bReset').disabled=!(el>0);$('#bStart').disabled=!running()&&!exById(T.ex);if(typeof renderMetBtn=='function'&&$('#metStop'))renderMetBtn();
   const ex=exById(T.ex);
-  $('#clockSub').textContent=T.done?'Time’s up — log it below':(el>0||running())?(running()?'Practicing ':'Paused · ')+exName(ex)+(down?' · '+clockStr(el,true)+' done':''):'';
+  $('#clockSub').textContent=T.done?'Time’s up — log it':'';
   const p=$('#pill'),act=running()||el>0;p.hidden=!act||view=='practice';
-  if(act){p.textContent='⏱ '+txt;p.classList.toggle('paused',!running())}
+  if(act){p.textContent=running()?'⏱ '+txt:'⏸ Paused';p.title='Back to the practice timer';p.classList.toggle('paused',!running())}
   document.title=running()?txt+' · Guitar Practice':'Guitar Practice';
 }
 $('#pill').onclick=()=>show('practice');
@@ -1218,8 +1221,9 @@ function renderPicks(){const n=EXPICK.size;$('#exSelN').textContent=n?n+' select
 function renderRtSel(){const R=activeRoutine();
   $('#rtSel').innerHTML='<option value="">All exercises</option>'+(routines().length?'<optgroup label="Routines">'+routines().map(r=>'<option value="'+r.id+'">'+esc(r.name)+'</option>').join('')+'</optgroup>':'')+
     '<option value="load">Load routine from file…</option>';
-  $('#rtSel').value=R?R.id:'';$('#rtForget').hidden=!R}
+  $('#rtSel').value=R?R.id:'';$('#rtForget').hidden=!R;$('#rtSel2').innerHTML=$('#rtSel').innerHTML;$('#rtSel2').value=$('#rtSel').value}
 $('#rtSel').onchange=e=>{const v=e.target.value;if(v=='load'){renderRtSel();pickFile('routine','Load a routine','*.json',100*1024*1024,$('#rtFile'),importRoutine);return}setRoutine(v||null)};
+$('#rtSel2').onchange=e=>{$('#rtSel').value=e.target.value;$('#rtSel').onchange({target:$('#rtSel')})};
 $('#rtForget').onclick=()=>{const R=activeRoutine();if(!R)return;setRoutine(null);D.routines=routines().filter(r=>r!==R);
   // its routine-only exercises go too, unless they have practice logged
   D.exercises=D.exercises.filter(e=>!(e.pool===false&&!routines().some(r=>inRoutine(e,r))&&!D.entries.some(x=>x.ex==e.id)));save();render()};
@@ -1231,7 +1235,7 @@ function setRoutine(id){
   EXPICK.clear();save();
   if(!exShown(exById(T.ex))){const f=D.exercises.find(e=>!e.trainer&&exShown(e));T.ex=f?f.id:null;saveT();onExChanged()}
   syncExSel();render();renderRtName()}
-function renderRtName(){const R=activeRoutine();$('#rtName').hidden=!R;$('#rtName').innerHTML=R?'<small>Routine</small> '+esc(R.name):''}
+function renderRtName(){renderRtSel()}
 // an exercise edited while its routine is active: the schedule you set is the routine's; a new one joins it
 function rtExSaved(id,isNew){const R=activeRoutine(),e=exById(id);if(!R||!e)return;
   if(isNew&&!inRoutine(e,R))R.ex.push({id:e.id,days:[],timeGoal:null});
@@ -1919,7 +1923,8 @@ function transportPause(){if(running())pause();if(CURVE.on&&!CURVE.paused)curveP
 function transportStop(){if(CURVE.on||CURVE.hold)curveEnd();else{if(MET.on)metStop();if(running())pause()}renderTimer();renderMetBtn()}
 function metMissing(){const ex=exById(T.ex);return running()&&!MET.on&&!!ex&&!ex.trainer&&usesMet(ex)&&!(CURVE.on&&CURVE.paused)}
 function renderMetBtn(){const pl=playing()&&!metMissing();$('#metGo').textContent=pl?'⏸ Pause':'▶ Play';
-  $('#metStop').disabled=!(MET.on||running()||CURVE.on||CURVE.hold);renderLadPanel();tabTransport()}
+  $('#metStop').disabled=!(MET.on||running()||CURVE.on||CURVE.hold);$('#tbGo').textContent=$('#metGo').textContent;$('#tbStop').disabled=$('#metStop').disabled;renderLadPanel();tabTransport()}
+$('#tbGo').onclick=()=>$('#metGo').click();$('#tbStop').onclick=()=>$('#metStop').click();
 function setBars(el,html){if(el._h!==html){el._h=html;el.innerHTML=html}}
 function renderLadPanel(){const ex=exById(T.ex),pn=$('#ladPanel');if(!pn)return;
   const on=ladderOn(ex);$('#swLad').classList.toggle('on',on);$('#swLad').hidden=!usesMet(ex);
@@ -2262,18 +2267,5 @@ if(T.mode=='down'&&running()&&elapsed()<T.target){/* reloaded mid-countdown: chi
 show((location.hash||'').slice(1)||'practice');
 if(T.done)openLog();
 </script>
-<script>
-// The mini clock: when the practice timer is scrolled out of view, a small bar at the bottom shows it, with Play/Pause, Stop and Finish & log.
-(function(){const mc=document.getElementById('miniClock'),clk=document.getElementById('clock');let out=false;
-  new IntersectionObserver(es=>{out=!es[0].isIntersecting;upd()}).observe(clk);
-  function upd(){mc.hidden=!out||view!='practice';document.body.classList.toggle('mcOn',!mc.hidden);document.getElementById('mcT').textContent=clk.textContent;
-    document.getElementById('mcM').textContent=document.querySelector('#tmode button.on')?document.querySelector('#tmode button.on').textContent:'';
-    const ex=exById(T.ex);document.getElementById('mcEx').textContent=ex?exName(ex):'';
-    document.getElementById('mcGo').textContent=document.getElementById('metGo').textContent}
-  setInterval(upd,250);
-  document.getElementById('mcT').onclick=()=>clk.scrollIntoView({behavior:'smooth',block:'center'});
-  document.getElementById('mcGo').onclick=()=>document.getElementById('metGo').click();
-  document.getElementById('mcStop').onclick=()=>document.getElementById('metStop').click();
-  document.getElementById('mcFin').onclick=()=>document.getElementById('bFinish').click()})();
-</script></body>
+</body>
 </html>

@@ -15,8 +15,9 @@ window.STUDIO_CHANGES = [
     'Hear tab: bends now bend, also on notes tied over a bar line, and each string bends on its own. A looped bar that ends with a tied note restarts cleanly.',
     'Hear tab: hammer-ons and pull-offs play legato (the note keeps ringing and changes pitch) instead of being picked, and vibrato wobbles the pitch.',
     'Practice: drag the exercises in \u201cStill to practice today\u201d into the order you want. A routine keeps its own order.',
-    'Practice: when you scroll the timer out of view, a small clock with Pause, Stop and Finish & log shows at the bottom of the window.',
-    'Practice: the routine you have open shows as its own Routine label, so it no longer looks like the exercise name.',
+    'Practice: the timer and its buttons sit in a bar under the menu and stay in view while you scroll. Leaving the Practice page pauses it; “Paused” at the top right takes you back.',
+    'Practice: pick a routine right on the Exercise card.',
+    'The menu is now Practice, Fretboard, Exercises, Log, Stats. Mixer and Mute input line up with it.',
     'Exercises: a Share button saves the ticked exercises, or the routine you have open, as a file anyone can load.'
   ]],
   ['0.9.1', 'Dec 3, 2026', [
@@ -134,7 +135,7 @@ window.STUDIO_CHANGES = [
     '.fxsplit .fxcar{border-radius:0 9px 9px 0;border-left:0;padding-left:10px;padding-right:10px}' +
     '.fxmute{font-weight:600}.fxmute.on{background:var(--bad);border-color:var(--bad);color:#fff}' +
     // Same look as the Stopwatch / Countdown buttons, including the brass finish when on.
-    'nav#tabs button.navmute{align-self:center;margin:0 6px;padding:7px 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--fg);font-weight:400}' +
+    'nav#tabs button.navmute{align-self:center;margin:0 6px 3px;padding:5px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--fg);font-weight:400}' +
     'nav#tabs button.navmute.on{background:var(--acc);border-color:var(--acc);color:var(--accfg)}' +
     'html:root[data-skin="brass"] nav#tabs button.navmute.on{background:linear-gradient(180deg,#f3d98e 0%,#d4a64a 45%,#9a6c24 100%);border-color:#7a5418;color:#1a1205;' +
       'text-shadow:0 1px 0 rgba(255,240,200,.5);box-shadow:inset 0 1px 0 rgba(255,250,220,.6),0 1px 2px rgba(0,0,0,.6)}' +
