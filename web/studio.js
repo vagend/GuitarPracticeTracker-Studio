@@ -7,7 +7,7 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
-  ['0.9.2', 'Dec 7, 2026', [
+  ['0.9.3', 'Dec 8, 2026', [
     'Tempo ladder: each exercise sets where its ladder starts (down to 40%), its step (10% to 1%), and its own step from 100% to 110% (5% to 1%).',
     'Tempo ladder: every bar is labelled; with many steps the ladder scrolls sideways.',
     'Play and Pause: pressing Space after clicking Play no longer undoes it on the Mac, and Play no longer sometimes misses the first click.',
