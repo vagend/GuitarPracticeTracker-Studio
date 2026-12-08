@@ -1,7 +1,7 @@
 // Themed dropdown lists for Guitar Practice Studio.
 // The closed boxes are ordinary <select> elements (already styled by the page). Windows and
-// macOS draw the list that opens in their own colours, so this opens a list drawn by the page
-// instead, in the chosen colour scheme. Text boxes with suggestions (<input list>) get the same
+// macOS draw the list that opens in their own colors, so this opens a list drawn by the page
+// instead, in the chosen color scheme. Text boxes with suggestions (<input list>) get the same
 // list. The real <select> keeps its value and fires its usual change event, so nothing else
 // in the app needs to know about this.
 (function () {

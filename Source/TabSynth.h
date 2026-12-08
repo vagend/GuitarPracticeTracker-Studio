@@ -6,7 +6,7 @@
 #include <vector>
 #include <juce_audio_basics/juce_audio_basics.h>
 
-// TinySoundFont (MIT, Source/vendor/TinySoundFont): plays the free SoundFont the tab uses.
+// TinySoundFont (MIT, Source/vendor/TinySoundFont) with stb_vorbis (public domain): plays the free SoundFont the tab uses.
 // Its code is compiled here, once; its own warnings are not Studio's.
 #if defined (__clang__)
  #pragma clang diagnostic push
@@ -18,6 +18,10 @@
 #elif defined (_MSC_VER)
  #pragma warning (push, 0)
 #endif
+#define STB_VORBIS_NO_STDIO
+#define STB_VORBIS_HEADER_ONLY   // declarations only; the code is compiled in Source/StbVorbis.c
+#include "vendor/stb_vorbis/stb_vorbis.c"   // reads the compressed (.sf3) SoundFont
+#undef STB_VORBIS_HEADER_ONLY
 #define TSF_IMPLEMENTATION
 #define TSF_NO_STDIO
 #include "vendor/TinySoundFont/tsf.h"
@@ -50,7 +54,7 @@ public:
     //==============================================================================
     // Message thread.
 
-    // The SoundFont (web/vendor/alphatab/soundfont/sonivox.sf2). Everything that could allocate memory
+    // The SoundFont (web/vendor/soundfont/MuseScore_General-guitars.sf3). Everything that could allocate memory
     // happens here, so playing never does.
     bool load (const juce::File& file)
     {

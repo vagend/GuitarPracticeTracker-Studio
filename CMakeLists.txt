@@ -47,7 +47,8 @@ juce_add_gui_app(GuitarPracticeStudio
 
 target_sources(GuitarPracticeStudio
     PRIVATE
-        Source/Main.cpp)
+        Source/Main.cpp
+        Source/StbVorbis.c)
 
 target_compile_definitions(GuitarPracticeStudio
     PRIVATE

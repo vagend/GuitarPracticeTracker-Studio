@@ -28,7 +28,7 @@ After installing, Studio offers new builds itself (Settings → Studio → Check
 - **Tempo ladder:** steps from 70% up to 110% of your goal and back down to 90%, repeating the exercise
   at each tempo. Stay on a step, skip, or start from any step.
 - **Tab:** give an exercise a Guitar Pro, MusicXML or Capella file, or type one. It opens in its own
-  window; select bars to practise just those. With **Use tab** on, the tab sets the goal tempo, the
+  window; select bars to practice just those. With **Use tab** on, the tab sets the goal tempo, the
   ladder's length and the metronome's time signature.
 - **Your plugins:** each exercise has an effect slot that remembers its plugin and settings. Studio
   plays your guitar through your audio interface (ASIO on Windows); **Mute input** turns the input off.
@@ -58,10 +58,10 @@ ready.
    `build/GuitarPracticeStudio_artefacts/Release/`.
 3. If something fails, the details are in `build.log`.
 
-## Licence
+## License
 
 Guitar Practice Studio is free software under the [GNU AGPLv3](LICENSE.md): anyone can use, change
-and share it, and shared changes must stay free under the same licence.
+and share it, and shared changes must stay free under the same license.
 
 It's built with [JUCE](https://juce.com), used under the AGPLv3. On Windows it includes Steinberg's
 ASIO interface, used under the GPLv3. The VST3 SDK is MIT-licensed. Tab is drawn by
