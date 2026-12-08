@@ -909,7 +909,7 @@ function renderPractice(){
   const shr=$('#swHear');if(shr)shr.onclick=e=>{e.preventDefault();setHearTab(ex,!hearTab(ex))};
   if(STUDIO_APP&&hearTab(ex))tabNotes(ex);   // read the tab's notes now, so the first bar is ready
   const sm=$('#swMet');if(sm)sm.onclick=e=>{e.preventDefault();ex.metronome=!usesMet(ex);
-    if(!ex.metronome){if(CURVE.on||CURVE.hold)curveCancel();if(MET.on)metHalt()}   // off: stop it, not just its sound
+    if(!ex.metronome){if(CURVE.on||CURVE.hold)curveCancel();if(MET.on&&!metClock(ex))metHalt()}   // off: stop it, not just its sound (unless it's playing the tab)
     else if(running()&&!MET.on)metStart();                                        // on while practising: start it
     save();render();renderMetBtn()};
   $('#exInfo').innerHTML=ex?[
@@ -1773,7 +1773,9 @@ function playTabBar(B,t0){const ex=exById(T.ex);
     else if(on)(MET.chB||(MET.chB={}))[ch]=0;
     if(tout)MET.ring[k]=[ch,key];else MET.tabOut.push([r(a+Math.max(.03,d*sec*.97)),1,ch,key,0])})}
 function tabVolSend(){if(STUDIO_APP)studioSend({action:'tabVol',v:+(MC().tabVol??.8)})}
-function setHearTab(ex,on){ex.tabSound=on;save();render();if(TABWIN.open)tabSend({type:'sound',on:hearTab(ex),can:tabOn(ex)&&STUDIO_APP,vol:+(MC().tabVol??.8)})}
+function setHearTab(ex,on){ex.tabSound=on;save();
+  if(ex.id==T.ex&&!usesMet(ex)){if(MET.on&&!metClock(ex))metHalt();else if(!MET.on&&metClock(ex)&&running())metStart()}   // Metronome off: the clock runs only for the tab
+  render();renderMetBtn();if(TABWIN.open)tabSend({type:'sound',on:hearTab(ex),can:tabOn(ex)&&STUDIO_APP,vol:+(MC().tabVol??.8)})}
 // Studio gets its own copy of your samples (from this page's sample store) to play them itself
 function engSendSample(v,name,buf){MET.sent[v]=name;studioSend({action:'metSample',v,data:buf?b64FromBytes(new Uint8Array(buf)):''})}
 function engSyncSamples(){if(!STUDIO_APP)return;const M=MC();
@@ -1825,7 +1827,7 @@ function lightStep(i,q){MET.lit.forEach(e=>e.classList.remove('now'));const M=MC
   MET.lit=q&&q.B&&sub!=M.sub?[]:[...document.querySelectorAll('#metGrid [data-i="'+i+'"]')];
   if(i%sub==0){const d=$('#metDots').children[i/sub];if(d)MET.lit.push(d)}MET.lit.forEach(e=>e.classList.add('now'))}
 function metStart(){
-  if(!usesMet(exById(T.ex)))return;   // metronome switched off for this exercise: no clicks and no beat lights
+  if(!metClock(exById(T.ex)))return;   // metronome switched off for this exercise (and no tab to hear): no clicks and no beat lights
   const a=audio(),eng=engReady();if(!a&&!eng)return;MET.eng=eng;if(eng)engSyncSamples();else loadSamples();
   MET.on=true;MET.step=0;MET.next=mNow()+(eng?.15:.08);MET.q=[];TABPTR=null;MET.bar=null;MET.tabProg=null;MET.ring={};MET.tabLast=null;
   if(eng){const ex=exById(T.ex);if(hearTab(ex))tabNotes(ex);tabVolSend()}
@@ -1919,6 +1921,8 @@ function curveCancel(){const C=CURVE;if(!C.on&&!C.hold)return;const was=C.on;C.o
   if(was)C.last={ex:C.ex,t:C.t0,top:C.top,done:false,endTempo:num($('#bpm').value)};renderLadder();renderCurve();if(was)toast('Tempo ladder stopped')}
 // ---- one transport: Play/Pause and Stop run the metronome, the tempo ladder and the practice timer ----
 function usesMet(ex){return !ex||ex.metronome!==false}
+// The metronome's clock also plays the tab, so with Metronome off and Hear tab on it runs without clicks.
+function metClock(ex){return usesMet(ex)||!!(ex&&STUDIO_APP&&hearTab(ex))}
 function ladderOn(ex){return !!(ex&&ex.ladderOn&&usesMet(ex))}
 function playing(){return (MET.on||running())&&!(CURVE.on&&CURVE.paused)}
 function transportPlay(){audio();const ex=exById(T.ex);if(!ex){toast('Pick an exercise first');return}
@@ -1926,11 +1930,11 @@ function transportPlay(){audio();const ex=exById(T.ex);if(!ex){toast('Pick an ex
     if(CURVE.on&&CURVE.paused){if(!running())startPause();else curveResume()}
     else if(!CURVE.on){if(CURVE.hold)curveCancel();curveStart()}
     else{if(!MET.on)metStart();if(!running())startPause()}}
-  else{if(!MET.on&&usesMet(ex))metStart();if(!running())startPause()}
+  else{if(!MET.on&&metClock(ex))metStart();if(!running())startPause()}
   renderMetBtn()}
 function transportPause(){if(running())pause();if(CURVE.on&&!CURVE.paused)curvePause();if(MET.on&&!CURVE.on)metHalt();renderMetBtn()}
 function transportStop(){if(CURVE.on||CURVE.hold)curveEnd();else{if(MET.on)metStop();if(running())pause()}renderTimer();renderMetBtn()}
-function metMissing(){const ex=exById(T.ex);return running()&&!MET.on&&!!ex&&!ex.trainer&&usesMet(ex)&&!(CURVE.on&&CURVE.paused)}
+function metMissing(){const ex=exById(T.ex);return running()&&!MET.on&&!!ex&&!ex.trainer&&metClock(ex)&&!(CURVE.on&&CURVE.paused)}
 function renderMetBtn(){const pl=playing()&&!metMissing();$('#metGo').textContent=pl?'⏸ Pause':'▶ Play';
   $('#metStop').disabled=!(MET.on||running()||CURVE.on||CURVE.hold);$('#tbGo').textContent=$('#metGo').textContent;$('#tbStop').disabled=$('#metStop').disabled;renderLadPanel();tabTransport()}
 $('#tbGo').onclick=e=>{$('#metGo').click();if(e.detail)e.currentTarget.blur()};$('#tbStop').onclick=()=>$('#metStop').click();
