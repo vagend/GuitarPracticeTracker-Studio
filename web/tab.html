@@ -13,7 +13,9 @@
 <style>
 :root{--bg:#0d0a07;--card:#17120c;--fg:#f1e6d2;--mut:#a8977a;--line:#3a2c1a;--acc:#d4a64a;--accfg:#1a1205}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+html{height:100%}
+body{min-height:100%}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 .bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
 .bar b{font-size:15px}.sp{flex:1}
 .st{color:var(--mut)}.st em{color:var(--acc);font-style:normal}
