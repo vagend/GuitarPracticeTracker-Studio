@@ -1562,7 +1562,7 @@ function tabSend(m){try{if(window.__JUCE__&&window.__JUCE__.backend){window.__JU
 function tabColors(){const cs=getComputedStyle(document.documentElement),v=n=>cs.getPropertyValue(n).trim();
   return{paper:D.settings.tabColors=='paper',bg:v('--bg'),card:v('--card'),fg:v('--fg'),mut:v('--mut'),line:v('--line'),acc:v('--acc'),accfg:v('--accfg')}}
 function openTab(){const ex=exById(T.ex);if(!ex||!ex.tab)return;TABWIN.open=true;TABWIN.ex=ex.id;TABWIN.lastPos='';
-  tabSend({type:'open',ex:ex.id,name:ex.name,technique:ex.technique||'',kind:ex.tab.kind,data:ex.tab.data,sel:ex.tabSel||null,track:ex.tabTrack||0,colors:tabColors(),canEdit:!!(STUDIO_APP&&ex.tab.path),sound:hearTab(ex),canSound:!!(STUDIO_APP&&tabOn(ex)),vol:+(MC().tabVol??.8)});
+  tabSend({type:'open',ex:ex.id,name:ex.name,technique:ex.technique||'',kind:ex.tab.kind,data:ex.tab.data,sel:ex.tabSel||null,track:ex.tabTrack||0,colors:tabColors(),canEdit:!!(STUDIO_APP&&ex.tab.path),sound:hearTab(ex),canSound:!!(STUDIO_APP&&tabOn(ex)),prog:ex.tabProgram??null,vol:+(MC().tabVol??.8)});
   TABWIN.lastTr='';tabTransport()}
 // keeps the tab window's Play/Pause and Stop showing the same as this page's
 function tabTransport(){if(!TABWIN.open)return;const playing=/Pause/.test($('#metGo').textContent),canStop=!$('#metStop').disabled,k=playing+'|'+canStop;
@@ -1578,6 +1578,7 @@ function tabFromWindow(m){if(!m||!m.type)return;
   const ex=exById(m.ex);if(!ex||!ex.tab)return;
   if(m.type=='sel'){ex.tabSel=m.from==null?null:{from:m.from,to:m.to};save();if(CURVE.on&&tabOn(ex))CURVE.len=tabLen(ex);render()}
   else if(m.type=='track'){ex.tabTrack=m.track|0;save()}
+  else if(m.type=='tabProg'){if(m.p==null)delete ex.tabProgram;else ex.tabProgram=m.p|0;save()}   // the tab window's Sound; played from the next bar
   else if(m.type=='edit'){if(STUDIO_APP&&ex.tab.path)studioSend({action:'tabEdit',path:ex.tab.path})}
   else if(m.type=='sound'){if(tabOn(ex))setHearTab(ex,!hearTab(ex))}}
 addEventListener('message',e=>{if(TABWIN.w&&e.source===TABWIN.w)tabFromWindow(e.data)});
@@ -1756,7 +1757,8 @@ function playTabBar(B,t0){const ex=exById(T.ex);
   for(const k in ring)if(!goOn.has(k))MET.tabOut.push([r(t0-.001),1,ring[k][0],ring[k][1],0]);
   MET.tabLast=notes&&ticks?B.bar:null;if(!notes||!ticks)return;
   const sec=B.beats*60/(metTempo()*B.mult)/ticks;
-  if(MET.tabProg!==N.program){MET.tabProg=N.program;for(let c=0;c<8;c++)MET.tabOut.push([r(t0-.003),2,c,N.program,0])}
+  const prog=ex.tabProgram??N.program;   // the tab window's Sound, or the instrument in the tab file
+  if(MET.tabProg!==prog){MET.tabProg=prog;for(let c=0;c<8;c++)MET.tabOut.push([r(t0-.003),2,c,prog,0])}
   notes.forEach(([tk,d,key,vel,ch,tin,tout,bends,vib])=>{const a=t0+tk*sec,k=ch+':'+key,on=!(tin&&goOn.has(k));
     if(on){MET.tabOut.push([r(a-.001),3,ch,0,bends&&bends[0][0]<=tk+1?bends[0][1]:0],[r(a),0,ch,key,vel])}
     // bends glide from point to point, hammer-ons and pull-offs step, vibrato wobbles: the pitch every ~12 ms
