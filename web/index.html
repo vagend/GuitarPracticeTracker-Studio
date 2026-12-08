@@ -1695,7 +1695,10 @@ const MET={on:false,step:0,next:0,w:null,iv:null,q:[],taps:[],lit:[],eng:false,o
 // (about 20 times a second); in between, the page counts on from the last report. Without your interface (or in
 // a plain browser) the metronome plays with Web Audio, as before.
 const ENG={t:0,p:0,ok:false,lat:0,seen:-1e9},ENGSND={drums:{p:0,s:1,m:2},click:{p:3,s:4,m:5}},ENGUSER={p:8,s:9,m:10};
-if(STUDIO_APP)try{window.__JUCE__.backend.addEventListener('studioLevel',l=>{if(!l||l.t==null)return;ENG.p=performance.now();ENG.t=+l.t;ENG.ok=!!l.ok;ENG.lat=+l.lat||0;ENG.seen=ENG.p});
+if(STUDIO_APP)try{window.__JUCE__.backend.addEventListener('studioLevel',l=>{if(!l||l.t==null)return;const now=performance.now(),cand=+l.t,est=ENG.p?ENG.t+(now-ENG.p)/1000:-1e9;
+  // a clock message that arrives late would make the engine's time look earlier than it is (and the first click could be
+  // scheduled too late to play): keep whichever estimate is later, drifting back slowly in case the clocks differ
+  ENG.p=now;ENG.t=Math.abs(cand-est)<.5?Math.max(cand,est-.002):cand;ENG.ok=!!l.ok;ENG.lat=+l.lat||0;ENG.seen=ENG.p});
   window.__JUCE__.backend.addEventListener('studioMet',m=>{if(!m||!m.error)return;const n=(VOICES.find(x=>x[0]==m.v)||[,'a'])[1].toLowerCase();
     toast(m.error=='long'?'Your '+n+' sample is too long for Studio (5 s at most); using the built-in sound':'Studio couldn’t play your '+n+' sample; using the built-in sound')})}catch(e){}
 function engNow(){return ENG.t+(performance.now()-ENG.p)/1000}
@@ -1938,9 +1941,14 @@ function renderLadPanel(){const ex=exById(T.ex),pn=$('#ladPanel');if(!pn)return;
     bars.onclick=e=>{const b=e.target.closest('.col');if(b)setTempo(+b.dataset.v)};return}
   const c=curveSteps(ex);if(!c){big.textContent='—';sub.textContent='Set a goal or a ladder max';setBars(bars,'');return}
   const C=CURVE,act=(C.on||C.hold)&&C.ex==T.ex,pre=!act&&LADSTART&&LADSTART.ex==T.ex&&LADSTART.i<c.steps.length?LADSTART.i:-1,idx=act?(C.hold?c.steps.length:C.idx):-1;
-  const nC=c.pcts.length,dense=nC>16,cw=dense?Math.max(8,Math.floor(380/nC)):21,lab=p=>!dense||p%10==0||p==c.pcts[0];bars.classList.toggle('dense',dense);
+  // many steps: the columns get narrower to fit the card, and only the labels that have room are shown
+  // (the first tempo, 100%, the top and the last always; then as many others as fit without touching)
+  const nC=c.pcts.length,avail=Math.max(220,Math.min(760,((pn.parentNode&&pn.parentNode.clientWidth)||900)-240)),cw=nC*21<=avail?21:Math.max(6,Math.floor(avail/nC)),dense=cw<21;
+  bars.classList.toggle('dense',dense);const fs=dense?9:10,lw=p=>String(p).length*fs*.58+3,shown=new Set(),taken=[];
+  const tryLab=i=>{if(i<0||shown.has(i))return;const x=i*cw+cw/2,w=lw(c.pcts[i]),a=x-w/2-2,b=x+w/2+2;if(taken.some(([l,r])=>a<r&&b>l))return;taken.push([a,b]);shown.add(i)};
+  [0,c.pcts.indexOf(100),c.up,nC-1].forEach(tryLab);for(const m of [10,5,2,1,.5])for(let i=0;i<nC;i++)if(Math.abs(c.pcts[i]/m-Math.round(c.pcts[i]/m))<1e-6||m==.5)tryLab(i);const lab=(p,i)=>shown.has(i);
   const preHold=pre>=0&&LADSTART.stay;
-  setBars(bars,c.pcts.map((p,i)=>'<span class="col" data-i="'+i+'" style="width:'+cw+'px" title="'+p+'% · '+c.steps[i]+' BPM"><i class="'+(!act?(i==pre?(preHold?'hold':'cur'):''):i<idx?'done':i==idx?(C.stay?'hold':'cur'):'')+'" style="height:'+Math.round(p/110*58)+'px"></i><b>'+(lab(p)?p:'')+'</b></span>').join(''));
+  setBars(bars,c.pcts.map((p,i)=>'<span class="col" data-i="'+i+'" style="width:'+cw+'px" title="'+p+'% · '+c.steps[i]+' BPM"><i class="'+(!act?(i==pre?(preHold?'hold':'cur'):''):i<idx?'done':i==idx?(C.stay?'hold':'cur'):'')+'" style="height:'+Math.round(p/110*58)+'px"></i><b>'+(lab(p,i)?p:'')+'</b></span>').join(''));
   if(!act){big.textContent=c.pcts[pre<0?0:pre]+'%';big.classList.toggle('hold',preHold);sub.innerHTML=(preHold?'<span style="color:#60a5fa;font-weight:600">hold here</span>':pre>0?'start here':'first tempo')+' · max '+c.max+' BPM'}
   else if(C.hold){big.textContent='90%';sub.textContent='ladder done · Stop to end'}
   else{big.textContent=(C.paused?'Paused · ':'')+C.pcts[C.idx]+'%';sub.innerHTML=(C.stay?'<span style="color:#60a5fa;font-weight:600">holding</span>':'ladder step')+' · max '+c.max+' BPM';

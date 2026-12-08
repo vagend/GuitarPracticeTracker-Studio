@@ -123,7 +123,7 @@ public:
                 ++i;
                 continue;
             }
-            if (h.time > t0 - 0.05)   // much later than that (audio was stopped): skip it
+            if (h.time > t0 - 0.25)   // a little late (a slow message): play it now; much later (audio was stopped): skip it
                 startVoice (h, juce::jlimit (0, numSamples - 1, (int) ((h.time - t0) * sampleRate)));
             pending[(size_t) i] = pending[(size_t) --numPending];
         }

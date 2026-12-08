@@ -9,6 +9,8 @@
 window.STUDIO_CHANGES = [
   ['0.9.2', 'Dec 7, 2026', [
     'Tempo ladder: each exercise sets where its ladder starts (down to 40%), its step (10% to 1%), and smaller steps near the top.',
+    'Tempo ladder: with small steps the bars get narrower to fit, and only the labels that have room are shown (round numbers first).',
+    'Play no longer sometimes misses the first click when it starts.',
     'Tempo ladder: changing the ladder max or any ladder setting takes effect right away, even while the ladder plays.',
     'Tempo ladder: when it finishes and keeps going, it uses the count-in between repeats.',
     'Tempo ladder: before you press Play, click a tempo to start there, and click it again (or double-click) to hold at it.',
