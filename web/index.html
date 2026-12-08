@@ -910,7 +910,7 @@ function renderPractice(){
   if(STUDIO_APP&&hearTab(ex))tabNotes(ex);   // read the tab's notes now, so the first bar is ready
   const sm=$('#swMet');if(sm)sm.onclick=e=>{e.preventDefault();ex.metronome=!usesMet(ex);
     if(!ex.metronome){if(CURVE.on||CURVE.hold)curveCancel();if(MET.on&&!metClock(ex))metHalt()}   // off: stop it, not just its sound (unless it's playing the tab)
-    else if(running()&&!MET.on)metStart();                                        // on while practising: start it
+    else if(running()&&!MET.on)metStart();                                        // on while practicing: start it
     save();render();renderMetBtn()};
   $('#exInfo').innerHTML=ex?[
     ['Goal',exGoal(ex)?trim(exGoal(ex))+' <small class="sub">'+esc(m)+'</small>':'—'],
@@ -945,7 +945,7 @@ async function chooseEx(id){
   if(T.acc>0||running())savePart();   // the time so far is kept for today; come back to finish it
   T.ex=id;saveT();onExChanged();syncExSel()}
 // ---- practice in parts ----
-// Time you practise on an exercise and leave unfinished (switching to another one) is saved straight away in
+// Time you practice on an exercise and leave unfinished (switching to another one) is saved straight away in
 // today's log, as one unfinished entry for that exercise (part:true). Coming back adds to it, so what's left of a
 // scheduled time goal is always up to date. Finishing (Log, or the countdown running out) opens the log form for
 // the whole day's time on it, with the effort and a note, and turns the entry into a normal one.

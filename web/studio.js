@@ -1,6 +1,6 @@
 // Studio additions to its practice screens (web/index.html).
 
-// Dropdown lists drawn in the colour scheme (web/selects.js).
+// Dropdown lists drawn in the color scheme (web/selects.js).
 (function () { var s = document.createElement('script'); s.src = 'selects.js'; document.head.appendChild(s); })();
 
 // Studio's own "What's new" list (newest first). Keep the top entry's version
@@ -9,7 +9,7 @@
 window.STUDIO_CHANGES = [
   ['0.9.3', 'Dec 8, 2026', [
     'Tempo ladder: each exercise sets where its ladder starts (down to 40%), its step (10% to 1%), and its own step from 100% to 110% (5% to 1%).',
-    'Tempo ladder: every bar is labelled; with many steps the ladder scrolls sideways.',
+    'Tempo ladder: every bar is labeled; with many steps the ladder scrolls sideways.',
     'Play and Pause: pressing Space after clicking Play no longer undoes it on the Mac, and Play no longer sometimes misses the first click.',
     'Tempo ladder: changing the ladder max or any ladder setting takes effect right away, even while the ladder plays.',
     'Tempo ladder: when it finishes and keeps going, it uses the count-in between repeats.',
@@ -21,7 +21,7 @@ window.STUDIO_CHANGES = [
     'Practice: pick a routine right on the Exercise card.',
     'The menu is now Practice, Fretboard, Exercises, Log, Stats. Mixer and Mute input line up with it.',
     'Exercises: a Share button saves the ticked exercises, or the routine you have open, as a file anyone can load.',
-    'Hear tab: better guitar sound. Tabs now play with MuseScore General\u2019s guitars, basses and drums (free, MIT licence).',
+    'Hear tab: better guitar sound. Tabs now play with MuseScore General\u2019s guitars, basses and drums (free, MIT license).',
     'Hear tab: a Sound menu in the tab window plays the tab as in the file (its Guitar Pro instrument) or with any guitar or bass. Each exercise keeps its choice.',
     'Hear tab works with Metronome off: Play runs the tab without clicks.',
     'A shared routine whose plugin you don\u2019t have says so once per exercise, not every time you open it.',
@@ -58,7 +58,7 @@ window.STUDIO_CHANGES = [
     'Settings \u2192 Color scheme \u2192 Tab colors: follow the color scheme or white paper. Tabs are drawn by alphaTab (alphatab.net).'
   ]],
   ['0.7.1', 'Nov 19, 2026', [
-    'With an exercise\u2019s Metronome switch off, the metronome doesn\u2019t run at all (it used to keep flashing the beats silently). Switching it on or off while you practise starts or stops it.',
+    'With an exercise\u2019s Metronome switch off, the metronome doesn\u2019t run at all (it used to keep flashing the beats silently). Switching it on or off while you practice starts or stops it.',
     'If your audio interface is switched off or unplugged, Studio turns audio off instead of switching to the computer\u2019s own microphone and speakers (which could howl through an amp plugin), says so, and reconnects on its own when the interface is back.',
     'Every dropdown list (metronome, exercises, log filters, dialogs, Fretboard Trainer settings, suggestion boxes) opens in your color scheme instead of the system\u2019s colors.',
     'Fretboard Trainer note scores use your color scheme\u2019s colors, so the text is always readable.',
@@ -524,7 +524,7 @@ window.STUDIO_CHANGES = [
       fr.src = 'trainer.html?embed=1&settings=1';
     }
 
-    // Studio's own windows (Audio settings, Scan for plugins…) follow the colour scheme.
+    // Studio's own windows (Audio settings, Scan for plugins…) follow the color scheme.
     var probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
     var hex = function (v) {
       probe.style.color = 'var(' + v + ')';

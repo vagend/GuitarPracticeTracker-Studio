@@ -5,7 +5,7 @@
 - C++ with JUCE (Source/Main.cpp, Source/AudioEngine.h): window, audio interface (ASIO on Windows), VST3/AU plugin hosting.
 - The screens are HTML/JS in web/, shown in JUCE's web view (WebView2 on Windows).
 - Built with CMake. GitHub Actions (.github/workflows/release.yml) builds the Windows installer and the Mac .dmg on every push to main; the app updates itself.
-- Licence: AGPLv3 (JUCE used under AGPLv3). Studio must stay free and fully functional for free: no paid tools or sounds required.
+- License: AGPLv3 (JUCE used under AGPLv3). Studio must stay free and fully functional for free: no paid tools or sounds required.
 - Must work on both Mac and Windows.
 
 ## Hard requirements
@@ -23,7 +23,8 @@
 
 ## Working rules
 - The user verifies by playing guitar through the real interface; say what you could and couldn't test.
-- Mockups show every control the real screen has (all modes, settings, buttons), even ones that can't work in a mockup. Never leave a control out or grey it out.
+- Mockups show every control the real screen has (all modes, settings, buttons), even ones that can't work in a mockup. Never leave a control out or gray it out.
 - Pushing to `test` is fine anytime (it only builds the separate Test app). Never push to `main` (the public app users update from) without the user's go-ahead.
 - Tell the user when you make an assumption they didn't ask for.
+- American spelling everywhere (color, practice, license, gray, labeled): app text, comments, docs and messages to the user.
 - Free tab editing for users without Guitar Pro: TuxGuitar (separate app, LGPL); it can't be embedded in Studio.

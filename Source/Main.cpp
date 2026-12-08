@@ -14,7 +14,7 @@
   #define NOMINMAX
  #endif
  #include <windows.h>
- #include <dwmapi.h>   // dark title bars to match dark colour schemes
+ #include <dwmapi.h>   // dark title bars to match dark color schemes
  #pragma comment(lib, "dwmapi.lib")
 #endif
 
@@ -220,7 +220,7 @@ std::optional<juce::WebBrowserComponent::Resource> serveWebFile (const juce::Str
 
 //==============================================================================
 // Studio's own windows (Audio settings, Scan for plugins, plugin windows without their own
-// look) use the page's colour scheme; the page sends its colours whenever the scheme changes.
+// look) use the page's color scheme; the page sends its colors whenever the scheme changes.
 struct StudioLookAndFeel final : public juce::LookAndFeel_V4
 {
     juce::Colour bg { 0xff0d0a07 }, card { 0xff17120c }, line { 0xff3a2c1a }, fg { 0xfff1e6d2 },
@@ -260,7 +260,7 @@ struct StudioLookAndFeel final : public juce::LookAndFeel_V4
         setColour (juce::TextEditor::textColourId, fg);
     }
 
-    // colours arrive as "#rrggbb" strings from the page
+    // colors arrive as "#rrggbb" strings from the page
     void setFrom (const juce::var& t)
     {
         const auto get = [&t] (const char* key, juce::Colour fallback)
@@ -280,7 +280,7 @@ StudioLookAndFeel& studioLook()
     return lf;
 }
 
-// Windows draws title bars light unless asked; match a dark colour scheme.
+// Windows draws title bars light unless asked; match a dark color scheme.
 void matchTitleBar (juce::Component& window)
 {
    #if JUCE_WINDOWS

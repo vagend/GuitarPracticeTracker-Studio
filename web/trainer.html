@@ -215,7 +215,7 @@ table.sp{border-collapse:collapse;width:100%;font-size:14px}table.sp th,table.sp
 <div class="msg" id="sum"></div>
 <div class="msg" id="gbest" style="white-space:pre-line;font-size:13px;color:var(--mut)"></div>
 <div id="nprog">
-<p class="sub" style="margin:8px 0 6px">Average seconds over each note's last 10 right answers. Grey = not tried yet. <span id="bar"></span></p>
+<p class="sub" style="margin:8px 0 6px">Average seconds over each note's last 10 right answers. Gray = not tried yet. <span id="bar"></span></p>
 <div class="stats" id="stats"></div>
 <p class="sub" style="margin:12px 0 6px">By string (average of last 10 right answers · total answers)</p>
 <div class="stats" id="sstats" style="grid-template-columns:repeat(6,1fr)"></div>
@@ -311,7 +311,7 @@ function drawBoard(lo,hi,onCell,cellStr){
     r.addEventListener('click',()=>onCell(s,f));
   }
 }
-// o: {tc: text colour, ring: outline colour, fo: fill opacity}
+// o: {tc: text color, ring: outline color, fo: fill opacity}
 function dot(s,f,color,label,o){o=o||{};
   el('circle',{cx:px(f),cy:py(s),r:13,fill:color,'fill-opacity':o.fo==null?1:o.fo,stroke:o.ring||'none','stroke-width':2});
   if(label){const t=el('text',{x:px(f),y:py(s)+4.5,'text-anchor':'middle','font-size':label.length>2?10:12,'font-weight':700,fill:o.tc||'var(--accfg,#fff)'});t.textContent=label}
@@ -433,8 +433,8 @@ function renderStats(){
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
   const tm=g=>avg(g.filter(h=>h.c).map(h=>h.ms/1000));
   const fmt=v=>v==null?'–':v.toFixed(1)+'s';
-  // Fast notes lean toward the theme's "good" colour, slow ones toward its "bad" colour,
-  // blended into the card colour so the text stays readable in every scheme.
+  // Fast notes lean toward the theme's "good" color, slow ones toward its "bad" color,
+  // blended into the card color so the text stays readable in every scheme.
   const rgb=v=>{const p=document.createElement('i');p.style.color='var('+v+')';document.body.appendChild(p);const m=getComputedStyle(p).color.match(/[\d.]+/g).map(Number).slice(0,3);p.remove();return m};
   const OK=rgb('--ok'),BAD=rgb('--bad'),CARD=rgb('--card');
   const mix=(a,b,k)=>'rgb('+a.map((x,i)=>Math.round(x+(b[i]-x)*k)).join(',')+')';
@@ -442,7 +442,7 @@ function renderStats(){
   // answers green = 0.5s and red = 2s, so a time that once scored green ends up red.
   const lv=Math.min(1,hist.filter(h=>!h.sc&&hIn(h)&&h.c).length/1500),GO=2-1.5*lv,RE=6-4*lv;
   const tone=v=>{const t=Math.min(1,Math.max(0,(v-GO)/(RE-GO)));return OK.map((x,i)=>x+(BAD[i]-x)*t)};
-  $('bar').textContent='Green = '+GO.toFixed(1)+'s or faster, red = '+RE.toFixed(1)+'s or slower. The bar rises as you practise.';
+  $('bar').textContent='Green = '+GO.toFixed(1)+'s or faster, red = '+RE.toFixed(1)+'s or slower. The bar rises as you practice.';
   const paint=(e,v)=>{const c=tone(v);e.style.background=mix(CARD,c,.3);e.style.borderColor=mix(CARD,c,.75)};
   const d=$('stats');d.innerHTML='';
   N.forEach((n,i)=>{
