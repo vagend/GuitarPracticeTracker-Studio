@@ -7,6 +7,17 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.4', 'Dec 14, 2026', [
+    'Play, Pause and Stop answer every mouse click on the Mac (some clicks used to be ignored).',
+    'Metronome: Division goes down to 32nds, with a Triplets checkbox (8th, 16th or 32nd triplets).',
+    'Metronome: each exercise keeps its own beats per bar and division. Edit exercise shows the same settings, so there\u2019s one place to change them.',
+    'Metronome: a custom groove longer than the tab\u2019s bars (say 8 beats for a 4/4 tab) now plays with Use tab on, half in each bar, instead of the Basic pattern.',
+    'Clearer words: bars instead of measures, Goal unit instead of Measure label, and a short explanation of beats per bar and the numbered beat circles.',
+    'The Exercise card on the Practice page shows the exercise\u2019s technique.',
+    'Exercises: a Load shared… button opens exercises or a routine someone shared with you. Import backup also accepts those files now.',
+    'Chord finder: power chords, sus2, sus4, sixth chords and add9 as well as triads and sevenths. Changing the chord type, key or scale keeps each chord in the same place on the neck.',
+    'Tab window: holding down S or Space no longer makes the Mac beep.'
+  ]],
   ['0.9.3', 'Dec 8, 2026', [
     'Tab window: S (Select bars), Space and Esc work as soon as the window is in front, and right after you use one of its dropdowns.',
     'Tab window: the controls at the top stay in view when you scroll down a long tab.',

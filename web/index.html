@@ -323,7 +323,7 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
       <select id="exSel" style="width:100%" aria-label="Exercise"></select>
       <div class="exsub" id="exSub"></div>
       <div class="lenrow" id="lenRow" hidden>
-          <label title="How many measures one time through this exercise takes"><span class="sub">Length</span><span class="lenwrap"><input id="exLen" type="number" min="1" max="64" step="1" inputmode="numeric"><b id="exLenTab" hidden></b></span> <small id="exLenUnit">measures</small></label>
+          <label title="How many bars one time through this exercise takes"><span class="sub">Length</span><span class="lenwrap"><input id="exLen" type="number" min="1" max="64" step="1" inputmode="numeric"><b id="exLenTab" hidden></b></span> <small id="exLenUnit">bars</small></label>
       </div>
       <div class="exinfo" id="exInfo"></div>
       <details class="ladsec" id="ladSec" hidden>
@@ -334,8 +334,8 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
           <label title="How much faster each tempo is than the one before"><span>Step</span><select id="ladStep"><option value="10">10%</option><option value="5">5%</option><option value="4">4%</option><option value="3">3%</option><option value="2">2%</option><option value="1">1%</option></select></label>
           <label title="The step from 100% up to the top of the ladder (110%), where it gets hard"><span>Step from 100% to 110%</span><select id="ladFine"><option value="5">5%</option><option value="4">4%</option><option value="3">3%</option><option value="2">2%</option><option value="1">1%</option></select></label>
           <label title="How many times you play the exercise at each tempo"><span>Repeats per tempo</span><input id="curveBars" type="number" min="1" max="64" step="1" inputmode="numeric"></label>
-          <label title="Clicks on each beat at the new tempo before you start playing it"><span>Count-in before each new tempo</span><select id="curveReady"><option value="0">none</option><option value="1">1 measure</option><option value="2">2 measures</option><option value="4">4 measures</option></select></label>
-          <label title="Clicks on each beat between one repeat and the next at the same tempo"><span>Count-in between repeats</span><select id="curveRepReady"><option value="0">none</option><option value="1">1 measure</option><option value="2">2 measures</option><option value="4">4 measures</option></select></label>
+          <label title="Clicks on each beat at the new tempo before you start playing it"><span>Count-in before each new tempo</span><select id="curveReady"><option value="0">none</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select></label>
+          <label title="Clicks on each beat between one repeat and the next at the same tempo"><span>Count-in between repeats</span><select id="curveRepReady"><option value="0">none</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select></label>
         </div>
       </details>
       <div id="fxSlot"></div>
@@ -388,10 +388,12 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
         <button id="curveNext" title="Skip to the next tempo (after the count-in)">Next tempo ⏭</button>
       </div>
       <div class="row" style="margin-top:12px">
-        <label class="row sub" style="gap:6px">Beats per bar <select id="metBeats"></select></label>
-        <label class="row sub" style="gap:6px">Division <select id="metSub"></select></label>
+        <label class="row sub" style="gap:6px" title="How many beats make one bar: the top number of the time signature (4 in 4/4, 3 in 3/4). For a groove that's two bars long, double it (8 for two bars of 4/4).">Beats per bar <select id="metBeats"></select></label>
+        <label class="row sub" style="gap:6px" title="How finely each beat is split: one grid square per quarter note, 8th, 16th or 32nd">Division <select id="metSub"></select></label>
+        <label class="chk" title="Splits each beat into 3 (8th triplets), 6 (16th triplets) or 12 (32nd triplets) instead"><input type="checkbox" id="metTrip"> Triplets</label>
       </div>
-      <div class="row" style="gap:12px;align-items:center"><div class="beatdots" id="metDots"></div><span class="grtag">Count-in</span></div>
+      <p class="sub" style="margin:6px 0 0">A bar (also called a measure) is <b id="metBarTxt">4 beats</b>. The numbered circles are those beats; the lit one is playing now. Each exercise keeps its own beats, division and pattern.</p>
+      <div class="row" style="gap:12px;align-items:center"><div class="beatdots" id="metDots" title="The beats of the bar; the lit one is playing now"></div><span class="grtag">Count-in</span></div>
       <div class="mwrap">
         <div class="mlab"><span>&nbsp;</span><span>Primary</span><span>Secondary</span><span>Minor</span></div>
         <div class="mgrid" id="metGrid"></div>
@@ -412,7 +414,6 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
           <div id="metVoices"></div>
           <label class="row sub" style="gap:8px;margin-top:6px">Master volume <input type="range" id="metMaster" min="0" max="1" step="0.05" style="flex:1"></label>
           <label class="row sub" id="tabVolRow" style="gap:8px;margin-top:6px" hidden>Tab volume <input type="range" id="tabVol" min="0" max="1.5" step="0.05" style="flex:1"></label>
-          <label class="chk"><input type="checkbox" id="metFollow"> Set the division from the exercise’s subdivision (e.g. 16th, 8th Triplets)</label>
           <input type="file" id="metFile" accept="audio/*,.wav,.aif,.aiff,.mp3,.m4a,.ogg,.flac" hidden>
           <details id="cvSec" style="margin-top:12px">
             <summary>Tempo converter</summary>
@@ -494,7 +495,7 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
       <span class="sp"></span>
       <span class="sub" id="exSelN"></span><button id="rtAdd" hidden title="Add the selected exercises to your exercises">Add to my exercises</button><button id="rtSave" hidden>Save as routine…</button><button id="exShare" title="Share the ticked exercises, or the routine you have open, as a file anyone can load">Share…</button>
       <label class="sub row" style="gap:6px"><input type="checkbox" id="showArch"> Show archived</label>
-      <button id="addEx" class="primary">+ Add exercise</button>
+      <button id="exLoad" title="Load exercises or a routine someone shared with you (a file made with Share… or Save as routine…)">Load shared…</button><button id="addEx" class="primary">+ Add exercise</button>
     </div>
     <div class="tscroll sticky"><table id="exTable"></table></div>
   </div>
@@ -618,12 +619,13 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
     <div class="fgrid">
       <label class="f w">Name<input id="dxName" type="text" required></label>
       <label class="f">Technique<select id="dxTech"></select></label>
-      <label class="f">Subdivision<input id="dxSub" type="text" list="subs" placeholder="16th"></label>
+      <label class="f" title="How many beats make one bar (4 in 4/4). The metronome uses it for this exercise.">Beats per bar<select id="dxBeats"></select></label>
+      <label class="f" title="How finely the metronome splits each beat for this exercise">Division<span class="row" style="gap:8px"><select id="dxDiv" style="flex:1"><option value="1">Quarter notes</option><option value="2">8ths</option><option value="4">16ths</option><option value="8">32nds</option></select><label class="chk" style="margin:0"><input type="checkbox" id="dxTrip"> Triplets</label></span></label>
       <label class="f">Goal tempo<input id="dxGoal" type="number" min="0" step="any"></label>
       <label class="f">Tempo ladder max BPM<input id="dxMax" type="number" min="0" step="any" placeholder="same as goal"></label>
-      <label class="f">Length (measures)<input id="dxLen" type="number" min="1" max="64" step="1" placeholder="1"></label>
+      <label class="f" title="How many bars one time through the exercise takes. The tempo ladder plays it this many bars at each tempo, once per repeat.">Length (bars)<input id="dxLen" type="number" min="1" max="64" step="1" placeholder="1"></label>
       <label class="f">Ladder repeats per tempo<input id="dxReps" type="number" min="1" max="64" step="1" placeholder="4"></label>
-      <label class="f">Measure label<input id="dxMetric" type="text" placeholder="BPM"></label>
+      <label class="f" title="What the goal and your logged numbers are counted in: BPM for most exercises, or something else (score, reps) for ones that aren’t about tempo">Goal unit<input id="dxMetric" type="text" placeholder="BPM"></label>
       <label class="f">Time goal (minutes a day)<input id="dxTime" type="number" min="0" max="600" step="1" placeholder="none"></label>
       <div class="f w">Practice on<div class="chips" id="dxDays"></div></div>
       <label class="f w">Notes<textarea id="dxNotes" rows="2"></textarea></label>
@@ -655,7 +657,6 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
     <div class="row" style="margin-top:8px"><button value="ok" class="primary">Use this</button><button value="cancel" formnovalidate>Cancel</button></div>
   </form>
 </dialog>
-<datalist id="subs"><option>8th</option><option>8th Triplets</option><option>16th</option><option>16th Triplets</option><option>Quarter</option></datalist>
 
 <div id="tip" hidden></div>
 <div id="toast" hidden></div>
@@ -904,7 +905,7 @@ function renderPractice(){
     '<div class="tile"><div class="k">All time</div><div class="v">'+fmtH(total)+' <small>· '+st.days+' days</small></div></div>';
   syncExSel();
   const ex=exById(T.ex),s=exStats(T.ex),m=metricOf(ex);
-  $('#exSub').innerHTML=ex?'<span>'+esc([ex.technique,ex.sub].filter(Boolean).join(' · '))+'</span>'+(ex.trainer?'':(ex.tab?'<label class="sw'+(tabOn(ex)?' on':'')+'" id="swTab" title="On: the tab sets the goal, the tempo ladder length and the metronome’s time signature"><i></i>Use tab</label>'+(tabOn(ex)&&STUDIO_APP?'<label class="sw'+(hearTab(ex)?' on':'')+'" id="swHear" title="Studio plays the tab with the metronome: the selected bars, at the tempo the metronome is playing"><i></i>Hear tab</label>':''):'')+'<label class="sw'+(usesMet(ex)?' on':'')+'" id="swMet" title="Off: Practice timer does not start the Metronome"><i></i>Metronome</label>'):'';
+  $('#exSub').innerHTML=ex?'<span>'+esc(ex.trainer?ex.technique||'':ex.sub||'')+'</span>'+(ex.trainer?'':(ex.tab?'<label class="sw'+(tabOn(ex)?' on':'')+'" id="swTab" title="On: the tab sets the goal, the tempo ladder length and the metronome’s time signature"><i></i>Use tab</label>'+(tabOn(ex)&&STUDIO_APP?'<label class="sw'+(hearTab(ex)?' on':'')+'" id="swHear" title="Studio plays the tab with the metronome: the selected bars, at the tempo the metronome is playing"><i></i>Hear tab</label>':''):'')+'<label class="sw'+(usesMet(ex)?' on':'')+'" id="swMet" title="Off: Practice timer does not start the Metronome"><i></i>Metronome</label>'):'';
   const stb=$('#swTab');if(stb)stb.onclick=e=>{e.preventDefault();ex.useTab=!ex.useTab;if(CURVE.on||CURVE.hold)curveCancel();TABPTR=null;save();render()};
   const shr=$('#swHear');if(shr)shr.onclick=e=>{e.preventDefault();setHearTab(ex,!hearTab(ex))};
   if(STUDIO_APP&&hearTab(ex))tabNotes(ex);   // read the tab's notes now, so the first bar is ready
@@ -913,6 +914,7 @@ function renderPractice(){
     else if(running()&&!MET.on)metStart();                                        // on while practicing: start it
     save();render();renderMetBtn()};
   $('#exInfo').innerHTML=ex?[
+    ['Technique',ex.technique?esc(ex.technique):'—'],
     ['Goal',exGoal(ex)?trim(exGoal(ex))+' <small class="sub">'+esc(m)+'</small>':'—'],
     ['Best',s.best!=null?trim(s.best):'—'],
     ['Last time',s.last?(s.last.bpm!=null?trim(s.last.bpm)+' · ':'')+fmtDate(s.last.date):'—'],
@@ -1272,11 +1274,12 @@ $('#rtSave').onclick=async()=>{const ids=[...EXPICK].filter(id=>exById(id));if(!
 $('#exShare').onclick=async()=>{const R=activeRoutine();let ids=[...EXPICK].filter(id=>exById(id));
   if(!ids.length&&R)ids=R.ex.map(x=>x.id).filter(id=>exById(id));
   if(!ids.length){tell('Tick the exercises you want to share, or open a routine (the list at the top) to share all of it.');return}
-  const one=ids.length==1?exById(ids[0]).name:'',name=await promptText('Share',(ids.length==1?'“'+one+'”':ids.length+' exercises')+' with their schedules, tabs'+(STUDIO_APP?' and plugins':'')+', as a file. Whoever gets it loads it with Exercises › Load routine from file….',R&&!EXPICK.size?R.name:one||'Shared exercises','Next');if(!name)return;
+  const one=ids.length==1?exById(ids[0]).name:'',name=await promptText('Share',(ids.length==1?'“'+one+'”':ids.length+' exercises')+' with their schedules, tabs'+(STUDIO_APP?' and plugins':'')+', as a file. Whoever gets it loads it with Exercises › Load shared….',R&&!EXPICK.size?R.name:one||'Shared exercises','Next');if(!name)return;
   const F=await routineFile(ids,name);
   try{const file=new File([F.text],F.fn,{type:'application/json'});
     if(!STUDIO_APP&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name=='AbortError')return}
   download(F.fn,F.text,'application/json','routine',()=>toast('Saved “'+F.fn+'”. Send that file to share it.'))};
+$('#exLoad').onclick=()=>pickFile('routine','Load shared exercises','*.json',100*1024*1024,$('#rtFile'),importRoutine);
 $('#rtFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importRoutine(f)};
 // loading a routine file: its exercises that you already have are used as they are; the others come in as
 // "routine only". It becomes the active routine.
@@ -1310,7 +1313,8 @@ function editEx(id){
   const e=id!=null?exById(id):{name:'',technique:'',sub:'',goal:null,metric:'BPM',trainer:false,archived:false,notes:''};
   editingEx=id;$('#dxTitle').textContent=id!=null?'Edit exercise':'New exercise';
   $('#dxTime').value=e.timeGoal??'';renderDays(e.days||[]);
-  $('#dxName').value=e.name;$('#dxSub').value=e.sub||'';$('#dxGoal').value=e.goal??'';$('#dxMax').value=e.curveMax??'';$('#dxLen').value=e.lenBars??'';$('#dxReps').value=e.curveBars??'';$('#dxMetric').value=e.metric||'BPM';
+  $('#dxName').value=e.name;{const sb=subFromText(e.sub)||MC().sub;$('#dxDiv').value=String(UNTRIP[sb]||sb);$('#dxTrip').checked=!!UNTRIP[sb];$('#dxTrip').disabled=$('#dxDiv').value=='1';$('#dxBeats').innerHTML=Array.from({length:12},(_,i)=>'<option>'+(i+1)+'</option>').join('');$('#dxBeats').value=String(e.beats||(e.id==T.ex?MC().beats:4))}
+  $('#dxDiv').onchange=()=>{$('#dxTrip').disabled=$('#dxDiv').value=='1';if($('#dxTrip').disabled)$('#dxTrip').checked=false};$('#dxGoal').value=e.goal??'';$('#dxMax').value=e.curveMax??'';$('#dxLen').value=e.lenBars??'';$('#dxReps').value=e.curveBars??'';$('#dxMetric').value=e.metric||'BPM';
   const techs=[...new Set([...D.techniques,e.technique].filter(Boolean))];
   $('#dxTech').innerHTML='<option value="">— None —</option>'+techs.map(t=>'<option'+(t==e.technique?' selected':'')+'>'+esc(t)+'</option>').join('');
   $('#dxNotes').value=e.notes||'';$('#dxArch').checked=!!e.archived;$('#dxMet').checked=e.metronome!==false;
@@ -1326,7 +1330,7 @@ $('#dlgEx').addEventListener('close',async()=>{
   // Save as new exercise: the one you opened stays as it was (with its history); the new one starts from a copy
   // of it (pattern, tab, ladder settings…) with what's in the dialog, and no history
   const base=r=='saveNew'&&editingEx!=null?clone(exById(editingEx)):null;if(base)editingEx=null;
-  const v={name:$('#dxName').value.trim(),technique:$('#dxTech').value,sub:$('#dxSub').value.trim(),goal:num($('#dxGoal').value),curveMax:num($('#dxMax').value),lenBars:(v=>v>0?Math.min(64,Math.round(v)):null)(num($('#dxLen').value)),curveBars:(v=>v>0?Math.min(64,Math.round(v)):null)(num($('#dxReps').value)),metric:$('#dxMetric').value.trim()||'BPM',notes:$('#dxNotes').value.trim(),archived:$('#dxArch').checked,metronome:$('#dxMet').checked};
+  const v={name:$('#dxName').value.trim(),technique:$('#dxTech').value,sub:SUBTXT[(b=>$('#dxTrip').checked&&TRIP[b]?TRIP[b]:b)(+$('#dxDiv').value)],beats:+$('#dxBeats').value||4,goal:num($('#dxGoal').value),curveMax:num($('#dxMax').value),lenBars:(v=>v>0?Math.min(64,Math.round(v)):null)(num($('#dxLen').value)),curveBars:(v=>v>0?Math.min(64,Math.round(v)):null)(num($('#dxReps').value)),metric:$('#dxMetric').value.trim()||'BPM',notes:$('#dxNotes').value.trim(),archived:$('#dxArch').checked,metronome:$('#dxMet').checked};
   if(!v.name){toast('The exercise needs a name');return}
   v.timeGoal=(n=>n>0?Math.min(600,Math.round(n)):null)(num($('#dxTime').value));
   v.days=$$('#dxDays .chip.on').map(x=>+x.dataset.d).filter(x=>x>=0&&x<=6).sort();
@@ -1336,7 +1340,7 @@ $('#dlgEx').addEventListener('close',async()=>{
   const same=D.exercises.find(x=>x.id!==editingEx&&(x.name||'').trim().toLowerCase()==v.name.toLowerCase()&&(x.technique||'')==(v.technique||'')&&(x.sub||'').trim().toLowerCase()==(v.sub||'').toLowerCase());
   // refused: back to the dialog with what you typed, to change the name, technique or subdivision
   if(same){if(base)editingEx=base.id;await tell('There’s already an exercise called “'+v.name+'” with the same technique and subdivision.');$('#dlgEx').showModal();return}
-  if(editingEx!=null){Object.assign(exById(editingEx),v);if(editingEx==T.ex&&!v.metronome&&(CURVE.on||CURVE.hold))curveCancel()}
+  if(editingEx!=null){Object.assign(exById(editingEx),v);if(editingEx==T.ex&&!v.metronome&&(CURVE.on||CURVE.hold))curveCancel();if(editingEx==T.ex)followEx()}
   else{const id=Math.max(0,...D.exercises.map(x=>x.id))+1;D.exercises.push(Object.assign(base||{},{id},v));if(!running()&&T.acc==0){T.ex=id;saveT()}
     if(base)toast('Added “'+v.name+'” as a new exercise')}
   rtExSaved(editingEx!=null?editingEx:Math.max(...D.exercises.map(x=>x.id)),editingEx==null);save();render();
@@ -1495,7 +1499,8 @@ function mergeBackup(o){
   fixTrainerEx();save();buildPresets();render();
   tell('Backup merged: '+newEn+' new entr'+(newEn==1?'y':'ies')+' and '+newEx+' new exercise'+(newEx==1?'':'s')+' added.'+(had?' '+had+' entr'+(had==1?'y was':'ies were')+' already here.':''))}
 async function restoreBackup(f){
-  try{const o=JSON.parse(await f.text());if(!Array.isArray(o.entries)||!Array.isArray(o.exercises))throw 0;
+  try{const o=JSON.parse(await f.text());if(o&&o.guitarPracticeRoutine){importRoutine(f);return}   // a shared routine or exercises: load it as one
+    if(!Array.isArray(o.entries)||!Array.isArray(o.exercises))throw 0;
     const c=await choose('Import backup','This backup has '+o.entries.length+' entries and '+o.exercises.filter(x=>!x.trainer).length+' exercises.\n\nMerge adds the exercises and entries that aren’t here yet and keeps everything you have. Replace swaps all your current data for the backup.',
       [{label:'Cancel',value:'cancel'},{label:'Replace',value:'replace',cls:'danger'},{label:'Merge',value:'merge',cls:'primary'}]);
     if(c=='merge'){mergeBackup(o);return}
@@ -1550,7 +1555,11 @@ function tabBarStart(){const ex=exById(T.ex);if(!tabOn(ex))return null;const I=e
   const [num,den]=I.ts[b]||[4,4],base=I.tempo||120,t=I.tempos[b]||base;
   // x/8 bars click on every eighth note; the subdivision under each click halves to match
   const sub=den>=8?Math.max(1,Math.round(M.sub/2)):M.sub;
-  let pat=M.pat;if(num!=M.beats||sub!=M.sub){const k=num+'/'+sub+'/'+(patState().kind=='backbeat'?'rock':'basic');pat=TABPAT[k]||(TABPAT[k]=defPattern(num,sub,patState().kind=='backbeat'?'rock':'basic'))}
+  let pat=M.pat;
+  // a metronome bar that spans several tab bars (a 2-bar groove set as 8 beats for a 4/4 tab): each tab bar plays its part of it
+  const g=M.beats/num;
+  if(sub==M.sub&&num<M.beats&&Number.isInteger(g)){const k=((b-s.from)%g+g)%g,a=k*num*sub,e=a+num*sub;pat={p:M.pat.p.slice(a,e),s:M.pat.s.slice(a,e),m:M.pat.m.slice(a,e)}}
+  else if(num!=M.beats||sub!=M.sub){const k=num+'/'+sub+'/'+(patState().kind=='backbeat'?'rock':'basic');pat=TABPAT[k]||(TABPAT[k]=defPattern(num,sub,patState().kind=='backbeat'?'rock':'basic'))}
   return{bar:b,beats:num,sub,pat,mult:(t/base)*(den/4),tr:t/base}}
 
 // ---- the tab window (a separate window: Studio passes messages between it and this page) ----
@@ -1658,7 +1667,9 @@ $('#dlgTex').addEventListener('close',async()=>{if($('#dlgTex').returnValue!='ok
   dxTab=t;renderDxTab()});
 
 // ---------- metronome ----------
-const SUBS_M=[[1,'Quarter notes'],[2,'8ths'],[3,'Triplets'],[4,'16ths'],[6,'16th triplets'],[8,'32nds']];
+// Division: grid squares per beat. Triplets split the 8th, 16th or 32nd into 3 instead of 2 (3, 6 or 12 per beat).
+const SUBS_M=[[1,'Quarter notes'],[2,'8ths'],[4,'16ths'],[8,'32nds']],TRIP={2:3,4:6,8:12},UNTRIP={3:2,6:4,12:8};
+const SUBTXT={1:'Quarter',2:'8th',3:'8th Triplets',4:'16th',6:'16th Triplets',8:'32nd',12:'32nd Triplets'};
 const VOICES=[['p','Primary','kick','high click'],['s','Secondary','snare','middle click'],['m','Minor','hi-hat','low click']];
 const MDEF={readyBars:1,repReady:0,beats:4,sub:1,pat:null,kit:'drums',vol:{p:1,s:.8,m:.5},master:.8,withTimer:false,follow:true,samples:{}};
 D.settings.metro=Object.assign(clone(MDEF),D.settings.metro||{});
@@ -1690,7 +1701,7 @@ function syncPat(){const M=MC(),st=patState(),n=M.beats*M.sub;
   if(M.pat.p.length!=n)M.pat=defPattern(M.beats,M.sub,'basic')}
 function keepCustom(){const M=MC(),st=patState();st.kind='custom';st.custom={beats:M.beats,sub:M.sub,p:M.pat.p.slice(),s:M.pat.s.slice(),m:M.pat.m.slice()};save()}
 function subFromText(t){t=(t||'').toLowerCase();if(!t.trim())return 0;const tri=/trip/.test(t);
-  if(/32/.test(t))return 8;if(/16/.test(t))return tri?6:4;if(/\b8|eighth/.test(t))return tri?3:2;if(/quarter|\b4/.test(t))return tri?3:1;return 0}
+  if(/32/.test(t))return tri?12:8;if(/16/.test(t))return tri?6:4;if(/\b8|eighth/.test(t))return tri?3:2;if(/quarter|\b4/.test(t))return tri?3:1;return 0}
 const MET={on:false,step:0,next:0,w:null,iv:null,q:[],taps:[],lit:[],eng:false,out:[],sent:{},tabOut:[],tabProg:null};
 // In Studio the metronome plays in Studio's audio engine: out your audio interface, on the engine's clock (the
 // same one as your guitar). This page still decides what plays when (pattern, ladder, tab bars), a quarter of a
@@ -1879,7 +1890,7 @@ function curveInfo(){const C=CURVE;let t;
   if(C.hold)t='Finished — holding at 90% ('+C.steps[C.steps.length-1]+' BPM)'+(C.counting?' · count-in ('+C.readyBar+' of '+C.readyN+')':'')+'. Press End ladder to stop.';
   else if(C.first)t='Starting…';
   else if(C.paused)t='Paused · '+C.pcts[C.idx]+'% · '+C.steps[C.idx]+' BPM · repeat '+C.rep+' of '+C.bars;
-  else if(C.jump){const k=Math.max(0,Math.min(C.steps.length-1,C.idx+C.jump));t=C.pcts[C.idx]+'% · '+C.steps[C.idx]+' BPM · going to '+C.pcts[k]+'% at the next measure'}
+  else if(C.jump){const k=Math.max(0,Math.min(C.steps.length-1,C.idx+C.jump));t=C.pcts[C.idx]+'% · '+C.steps[C.idx]+' BPM · going to '+C.pcts[k]+'% at the next bar'}
   else t=C.pcts[C.idx]+'% · '+C.steps[C.idx]+' BPM · '+(C.counting?(C.kind=='rep'?'count-in for repeat '+(C.rep)+' ('+C.readyBar+' of '+C.readyN+')':'count-in ('+C.readyBar+' of '+C.readyN+')'):(C.stay?'repeat '+C.rep+' · staying at this tempo':'repeat '+C.rep+' of '+C.bars)+(C.len>1?' · measure '+C.bar+' of '+C.len:''));
   $('#curveInfo').textContent=t;renderLadPanel();
   $('#curveCtl').hidden=!C.on;$('#curveStay').classList.toggle('on',!!C.stay);$('#curveStay').textContent=C.stay?'▶ Move on':'⏸ Stay at this tempo';
@@ -1975,19 +1986,20 @@ function renderMetTempo(){renderLadPanel()}
 function renderMet(){
   const M=MC();
   $('#metBeats').innerHTML=Array.from({length:12},(_,i)=>'<option'+(i+1==M.beats?' selected':'')+'>'+(i+1)+'</option>').join('');
-  $('#metSub').innerHTML=SUBS_M.map(([v,n])=>'<option value="'+v+'"'+(v==M.sub?' selected':'')+'>'+n+'</option>').join('');
+  const base=UNTRIP[M.sub]||M.sub;$('#metSub').innerHTML=SUBS_M.map(([v,n])=>'<option value="'+v+'"'+(v==base?' selected':'')+'>'+n+'</option>').join('');
+  $('#metTrip').checked=!!UNTRIP[M.sub];$('#metTrip').disabled=base==1;$('#metBarTxt').textContent=M.beats+' beat'+(M.beats==1?'':'s');
   syncPat();$$('#metCard [data-pre]').forEach(b=>b.classList.toggle('on',b.dataset.pre==patState().kind));
   $('#metDots').innerHTML=Array.from({length:M.beats},(_,b)=>'<i class="'+(M.pat.p[b*M.sub]?'pb':'')+'">'+(b+1)+'</i>').join('');
   const lab=['1','e','&','a'],tl=['1','trip','let'];
   let h='';for(let b=0;b<M.beats;b++){
     h+='<div class="mbeat" style="--n:'+M.sub+'">';
-    for(let k=0;k<M.sub;k++){const t=M.sub==4?(k==0?b+1:lab[k]):M.sub==3?(k==0?b+1:tl[k]):M.sub==2?(k==0?b+1:'&'):(k==0?b+1:'');h+='<span class="mh">'+t+'</span>'}
+    for(let k=0;k<M.sub;k++){const t=k==0?b+1:M.sub==4?lab[k]:M.sub==3?tl[k]:M.sub==2?'&':M.sub==8&&k%2==0?lab[k/2]:M.sub==6&&k%2==0?tl[k/2]:M.sub==12&&k%4==0?tl[k/4]:'';h+='<span class="mh">'+t+'</span>'}
     for(const v of['p','s','m'])for(let k=0;k<M.sub;k++){const i=b*M.sub+k;h+='<button class="mc '+v+(M.pat[v][i]?' on':'')+'" data-v="'+v+'" data-i="'+i+'" aria-label="'+v+' step '+(i+1)+'"></button>'}
     h+='</div>'}
   $('#metGrid').innerHTML=h;
   // keyboard (Enter/Space) still toggles one cell; mouse/touch use the drag painter below
   $$('#metGrid .mc').forEach(c=>c.onclick=e=>{if(e.detail!==0)return;const v=c.dataset.v,i=+c.dataset.i;M.pat[v][i]=!M.pat[v][i];c.classList.toggle('on',M.pat[v][i]);keepCustom();renderMet()});
-  $('#metKit').value=M.kit;$('#metMaster').value=M.master;$('#metFollow').checked=!!M.follow;$('#tabVolRow').hidden=!STUDIO_APP;$('#tabVol').value=M.tabVol??.8;
+  $('#metKit').value=M.kit;$('#metMaster').value=M.master;$('#tabVolRow').hidden=!STUDIO_APP;$('#tabVol').value=M.tabVol??.8;
   $('#metVoices').innerHTML=VOICES.map(([v,n,dk,ck])=>{const sm=M.samples&&M.samples[v];
     return'<div class="vrow"><span class="vname"><b>'+n+'</b><small>'+(sm?'Your sample: '+esc(sm):'Built-in '+(M.kit=='click'?ck:dk))+'</small></span>'+
     '<input type="range" min="0" max="1" step="0.05" value="'+(M.vol[v]??1)+'" data-v="'+v+'" class="vvol" aria-label="'+n+' volume">'+
@@ -2002,8 +2014,11 @@ function renderMet(){
   $$('#metVoices .vdel').forEach(b=>b.onclick=async()=>{const v=b.dataset.v;try{await IDB.del(v)}catch(e){}delete SAMP[v];delete M.samples[v];save();engSyncSamples();renderMet()});
   renderMetTempo();renderMetBtn();
 }
-$('#metBeats').onchange=e=>setMeter(+e.target.value,MC().sub);
-$('#metSub').onchange=e=>setMeter(MC().beats,+e.target.value);
+// beats and division belong to the exercise (Edit exercise shows the same settings)
+function meterToEx(){const ex=exById(T.ex),M=MC();if(!ex||ex.trainer)return;ex.beats=M.beats;ex.sub=SUBTXT[M.sub]||ex.sub;save();renderPractice()}
+function subPick(){const b=+$('#metSub').value;return $('#metTrip').checked&&TRIP[b]?TRIP[b]:b}
+$('#metBeats').onchange=e=>{setMeter(+e.target.value,MC().sub);meterToEx()};
+$('#metSub').onchange=$('#metTrip').onchange=()=>{setMeter(MC().beats,subPick());meterToEx()};
 $$('#metCard [data-pre]').forEach(b=>b.onclick=()=>{patState().kind=b.dataset.pre;save();renderMet()});
 // click or drag across the pattern: the first cell decides on/off, every cell you pass gets the same
 let GD=null;
@@ -2061,10 +2076,10 @@ $('#mixBtn').onclick=e=>{e.stopPropagation();if($('#mixPop')){mixClose();return}
 document.addEventListener('click',mixClose);
 addEventListener('keydown',e=>{if(e.key=='Escape')mixClose()});
 $('#tabVol').oninput=e=>mixSet('tab',e.target.value);
-$('#metFollow').onchange=e=>{MC().follow=e.target.checked;save();if(e.target.checked)followEx()};
 $('#metTap').onclick=()=>{const t=performance.now();MET.taps=MET.taps.filter(x=>t-x<2500);MET.taps.push(t);
   if(MET.taps.length>=2){const ts=MET.taps.slice(-5),iv=(ts[ts.length-1]-ts[0])/(ts.length-1);$('#bpm').value=Math.round(60000/iv);$('#bpm').oninput()}};
-function followEx(){const M=MC(),ex=exById(T.ex);if(!M.follow||!ex)return;const s=subFromText(ex.sub);if(s)setMeter(M.beats,s)}
+// the metronome takes the exercise's beats per bar and division when you pick it
+function followEx(){const M=MC(),ex=exById(T.ex);if(!ex||ex.trainer)return;setMeter(ex.beats||M.beats,subFromText(ex.sub)||M.sub)}
 addEventListener('keydown',e=>{if(e.key.toLowerCase()!='m'||e.ctrlKey||e.metaKey||e.altKey||view!='practice')return;
   if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||$('dialog[open]'))return;e.preventDefault();$('#metGo').click()});
 // custom samples (kept in IndexedDB, not in backups)
