@@ -91,7 +91,7 @@ function load(m){
   S.ex=m.ex;S.name=m.name||'';S.sel=m.sel||null;S.track=m.track|0;S.prog=m.prog==null?null:m.prog;setColors(m.colors);
   // Edit opens the tab's file in your tab editor; Studio reloads it here when you save it there
   sound(!!m.sound,!!m.canSound,m.vol);$('edit').disabled=!m.canEdit;$('edit').title=m.canEdit?'Open this tab in your tab editor (for example Guitar Pro or TuxGuitar). It updates here when you save it.'
-    :m.kind=='tex'?'A typed tab: change it in Edit exercise › Type it…':'This tab is a copy, not linked to a file. Link one with Edit exercise › Open file…';
+    :m.kind=='tex'?'A typed tab (alphaTex). To change it, open a tab file instead in Edit exercise › Open file…':'This tab is a copy, not linked to a file. Link one with Edit exercise › Open file…';
   setPicking(false);$('title').textContent=S.name||'Tab';$('tech').textContent=m.technique?'· '+m.technique:'';document.title=(S.name?S.name+' – ':'')+'Tab';
   try{S.score=alphaTab.importer.ScoreLoader.loadScoreFromBytes(bytesFrom(m),new alphaTab.Settings())}
   catch(e){showMsg('Studio couldn’t read this tab.');return}

@@ -14,7 +14,9 @@ window.STUDIO_CHANGES = [
     'Metronome: a custom groove longer than the tab\u2019s bars (say 8 beats for a 4/4 tab) now plays with Use tab on, half in each bar, instead of the Basic pattern.',
     'Clearer words: bars instead of measures, Goal unit instead of Measure label, and a short explanation of beats per bar and the numbered beat circles.',
     'The Exercise card on the Practice page shows the exercise\u2019s technique.',
-    'Exercises: a Load shared… button opens exercises or a routine someone shared with you. Import backup also accepts those files now.',
+    'Exercises: a Load shared… button opens exercises or a routine someone shared with you, and adds them to your exercises. Import backup also accepts those files now.',
+    'Exercises: each exercise in the list has an Open button that takes you to practice it.',
+    'Edit exercise: the Type it… option for tabs is gone (tabs you already typed still work). Use Open file… with a Guitar Pro, TuxGuitar or MusicXML file.',
     'Chord finder: power chords, sus2, sus4, sixth chords and add9 as well as triads and sevenths. Changing the chord type, key or scale keeps each chord in the same place on the neck.',
     'Tab window: holding down S or Space no longer makes the Mac beep.'
   ]],

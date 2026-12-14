@@ -152,6 +152,7 @@ label.f>*{color:var(--fg)}
 /* Practice › Today: the exercises scheduled for today and their time goals */
 .rtchip{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--soft);font-size:13px;font-weight:600;color:var(--fg)}
 .rtchip select{border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;color:var(--fg);padding:0 18px 0 0;min-width:0;box-shadow:none}
+.exopen{float:right;padding:2px 10px;font-size:12px;margin-left:8px}
 .rtchip small{font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-size:10px}
 .due{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;margin:0 0 6px;border-radius:10px;background:var(--soft);border:1px solid var(--line);cursor:pointer;color:var(--fg)}
 .due .grip{cursor:grab;color:var(--mut,#888);padding:0 2px;touch-action:none;user-select:none}.due.drag{opacity:.7;border-color:var(--acc)}
@@ -631,7 +632,7 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
       <label class="f w">Notes<textarea id="dxNotes" rows="2"></textarea></label>
       <div class="f w">Tab
         <div class="tabsec"><div class="src" id="dxTabInfo"></div>
-          <button type="button" id="dxTabEdit">Edit in tab editor</button><button type="button" id="dxTabFile">Open file…</button><button type="button" id="dxTabType">Type it…</button><button type="button" id="dxTabDel">Remove</button></div>
+          <button type="button" id="dxTabEdit">Edit in tab editor</button><button type="button" id="dxTabFile">Open file…</button><button type="button" id="dxTabDel">Remove</button></div>
         <input type="file" id="dxTabPick" hidden accept=".gp,.gp3,.gp4,.gp5,.gpx,.xml,.musicxml,.mxl,.capx,.atex,.alphatex,.txt">
       </div>
       <div class="opts">
@@ -1181,7 +1182,7 @@ function renderDays(days){$('#dxDays').innerHTML=DAYORD.map(i=>'<button type="bu
 const SUBS=[['Quarter notes',1],['8ths',2],['8th triplets',3],['16ths',4],['16th triplets',6],['32nds',8]];
 // Click a column heading to sort by it; click again to reverse. Ties are sorted by name, so
 // exercises with the same name end up next to each other.
-const EXCOLS=[['name','Exercise',''],['tech','Technique',''],['sub','Subdivision',''],['best','Best / Goal','n'],['prog','Progress',''],['sched','Schedule',''],['last','Last practiced',''],['tot','Total','n']];
+const EXCOLS=[['name','Exercise',''],['tech','Technique',''],['sub','Division',''],['best','Best / Goal','n'],['prog','Progress',''],['sched','Schedule',''],['last','Last practiced',''],['tot','Total','n']];
 function exSortKey(e,k,s){switch(k){
   case'name':return(e.name||'').toLowerCase();case'tech':return(e.technique||'').toLowerCase()||null;case'sub':return(e.sub||'').toLowerCase()||null;
   case'best':return s.best;case'prog':return e.goal&&s.best!=null?s.best/e.goal:null;case'last':return s.last?s.last.date+' '+(s.last.time||''):null;case'tot':return s.tot||0;case'sched':return schedText(e)?((e.days||[]).length*1000+(+e.timeGoal||0)):null}}
@@ -1197,8 +1198,9 @@ function renderExercises(){
   for(const id of EXPICK)if(!rows.some(e=>e.id==id))EXPICK.delete(id);
   $('#exTable').innerHTML='<thead><tr><th class="ck"><input type="checkbox" id="exAll" title="Select all"'+(rows.length&&rows.every(e=>EXPICK.has(e.id))?' checked':'')+'></th>'+EXCOLS.map(([k,t,c])=>'<th class="sort'+(c?' '+c:'')+(o.k==k?' on':'')+'" data-k="'+k+'">'+t+'<span class="ar">'+(o.k==k&&o.desc?'▼':'▲')+'</span></th>').join('')+'</tr></thead><tbody>'+
     rows.map(e=>{const s=exStats(e.id),p=e.goal&&s.best!=null?Math.min(1,s.best/e.goal):null;
-      return'<tr class="click" data-id="'+e.id+'"><td class="ck"><input type="checkbox" data-pick="'+e.id+'"'+(EXPICK.has(e.id)?' checked':'')+'></td><td>'+esc(e.name)+(e.trainer?' <span title="Uses the fretboard trainer">🎸</span>':'')+(e.archived?' <span class="sub">(archived)</span>':'')+(e.pool===false?'<span class="rtonly" title="Came with a routine; not in your exercises">routine only</span>':'')+'</td><td>'+esc(e.technique||'')+'</td><td class="nw">'+esc(e.sub||'')+'</td><td class="n">'+(s.best!=null?trim(s.best):'—')+(e.goal?' / '+trim(e.goal):'')+(metricOf(e)!='BPM'?' <span class="sub">'+esc(metricOf(e))+'</span>':'')+'</td><td class="nw">'+(p!=null?'<span class="pct"><i style="width:'+(100*p)+'%"></i></span>'+Math.round(100*p)+'%':'<span class="sub">—</span>')+'</td><td class="nw">'+(schedText(e)?esc(schedText(e)):'<span class="sub">—</span>')+'</td><td class="nw">'+(s.last?fmtDate(s.last.date,{month:'short',day:'numeric',year:'numeric'})+' '+(s.last.effort?effHtml(s.last.effort):''):'<span class="sub">never</span>')+'</td><td class="n">'+fmtMin(s.tot)+'</td></tr>'}).join('')+'</tbody>';
+      return'<tr class="click" data-id="'+e.id+'"><td class="ck"><input type="checkbox" data-pick="'+e.id+'"'+(EXPICK.has(e.id)?' checked':'')+'></td><td>'+esc(e.name)+(e.trainer?' <span title="Uses the fretboard trainer">🎸</span>':'')+(e.archived?' <span class="sub">(archived)</span>':'')+(e.pool===false?'<span class="rtonly" title="Came with a routine; not in your exercises">routine only</span>':'')+' <button class="exopen" data-open="'+e.id+'" title="Practice this exercise">Open</button></td><td>'+esc(e.technique||'')+'</td><td class="nw">'+esc(e.sub||'')+'</td><td class="n">'+(s.best!=null?trim(s.best):'—')+(e.goal?' / '+trim(e.goal):'')+(metricOf(e)!='BPM'?' <span class="sub">'+esc(metricOf(e))+'</span>':'')+'</td><td class="nw">'+(p!=null?'<span class="pct"><i style="width:'+(100*p)+'%"></i></span>'+Math.round(100*p)+'%':'<span class="sub">—</span>')+'</td><td class="nw">'+(schedText(e)?esc(schedText(e)):'<span class="sub">—</span>')+'</td><td class="nw">'+(s.last?fmtDate(s.last.date,{month:'short',day:'numeric',year:'numeric'})+' '+(s.last.effort?effHtml(s.last.effort):''):'<span class="sub">never</span>')+'</td><td class="n">'+fmtMin(s.tot)+'</td></tr>'}).join('')+'</tbody>';
   $$('#exTable tr.click').forEach(r=>r.onclick=e=>{if(e.target.closest('.ck'))return;editEx(+r.dataset.id)});
+  $$('#exTable [data-open]').forEach(b=>b.onclick=async e=>{e.stopPropagation();await chooseEx(+b.dataset.open);show('practice')});
   $$('#exTable [data-pick]').forEach(c=>c.onchange=()=>{const id=+c.dataset.pick;if(c.checked)EXPICK.add(id);else EXPICK.delete(id);renderPicks()});
   $('#exAll').onchange=e=>{rows.forEach(x=>e.target.checked?EXPICK.add(x.id):EXPICK.delete(x.id));renderExercises()};
   renderPicks();
@@ -1218,6 +1220,7 @@ const EXPICK=new Set();
 function routines(){return D.routines||(D.routines=[])}
 function activeRoutine(){const id=D.settings.routine;return id?routines().find(r=>r.id==id)||null:null}
 function inRoutine(e,R){return !!R&&R.ex.some(x=>x.id==e.id)}
+if(!D.settings.poolJoined){D.exercises.forEach(e=>{if(e.pool===false)delete e.pool});D.settings.poolJoined=1;save()}
 function exShown(e){if(!e)return false;if(e.trainer)return !e.archived;const R=activeRoutine();return R?inRoutine(e,R):!e.archived&&e.pool!==false}
 function renderPicks(){const n=EXPICK.size;$('#exSelN').textContent=n?n+' selected':'';$('#rtSave').hidden=!n;
   $('#rtAdd').hidden=![...EXPICK].some(id=>(exById(id)||{}).pool===false);
@@ -1291,7 +1294,7 @@ async function importRoutine(f){let o;
   o.exercises.forEach(e=>{if(e.trainer)return;
     let m=D.exercises.find(x=>!x.trainer&&key(x)==key(e));
     if(m){if(!m.tab&&e.tab)m.tab=e.tab}
-    else{m=clone(e);delete m.plugin;m.id=next++;m.trainer=false;m.archived=false;m.pool=false;D.exercises.push(m);
+    else{m=clone(e);delete m.plugin;delete m.pool;m.id=next++;m.trainer=false;m.archived=false;D.exercises.push(m);
       if(e.plugin){if(STUDIO_APP)plugs[m.id]=e.plugin;else noPlug.push(e.plugin.name)}}
     if(m.technique&&!D.techniques.includes(m.technique))D.techniques.push(m.technique);
     ex.push({id:m.id,days:(e.days||[]).slice(),timeGoal:e.timeGoal??null})});
@@ -1660,7 +1663,6 @@ $('#dxTabPick').onchange=async e=>{const f=e.target.files[0];e.target.value='';i
   dxTab=t;renderDxTab()};
 $('#dxTabDel').onclick=()=>{dxTab=null;renderDxTab()};
 const TEX_START='\\title "My exercise"\n\\tempo 120\n:16 5.6 7.6 8.6 5.5 7.5 8.5 5.4 7.4 9.4 5.3 7.3 9.3 6.2 8.2 10.2 7.1 |\n';
-$('#dxTabType').onclick=()=>{$('#texIn').value=dxTab&&dxTab.kind=='tex'?dxTab.data:TEX_START;$('#texErr').textContent='';$('#dlgTex').showModal()};
 $('#dlgTex').addEventListener('close',async()=>{if($('#dlgTex').returnValue!='ok')return;const text=$('#texIn').value;
   const t={kind:'tex',name:'',data:text};
   try{t.info=await readTab(t)}catch(x){$('#texErr').textContent=String(x&&x.message||x).slice(0,200);$('#dlgTex').showModal();return}
