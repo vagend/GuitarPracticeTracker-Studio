@@ -842,8 +842,8 @@ function renderTimer(){
   $('#clock').classList.toggle('done',!!T.done);
 
   $$('#tmode button').forEach(b=>{b.classList.toggle('on',b.dataset.m==T.mode)});
-  $('#bStart').textContent=running()?'Pause':(T.acc>0&&!T.done?'Resume':'Start');
-  $('#bFinish').disabled=!(el>=1000||(ex0=>ex0&&!ex0.trainer)(exById(T.ex)));$('#bReset').disabled=!(el>0);$('#bStart').disabled=!running()&&!exById(T.ex);if(typeof renderMetBtn=='function'&&$('#metStop'))renderMetBtn();
+  setText($('#bStart'),running()?'Pause':(T.acc>0&&!T.done?'Resume':'Start'));
+  setOff($('#bFinish'),!(el>=1000||(ex0=>ex0&&!ex0.trainer)(exById(T.ex))));setOff($('#bReset'),!(el>0));setOff($('#bStart'),!running()&&!exById(T.ex));if(typeof renderMetBtn=='function'&&$('#metStop'))renderMetBtn();
   const ex=exById(T.ex);
   $('#clockSub').textContent=T.done?'Time’s up — log it':'';
   const p=$('#pill'),act=running()||el>0;p.hidden=!act||view=='practice';
@@ -1935,31 +1935,36 @@ function transportPlay(){audio();const ex=exById(T.ex);if(!ex){toast('Pick an ex
 function transportPause(){if(running())pause();if(CURVE.on&&!CURVE.paused)curvePause();if(MET.on&&!CURVE.on)metHalt();renderMetBtn()}
 function transportStop(){if(CURVE.on||CURVE.hold)curveEnd();else{if(MET.on)metStop();if(running())pause()}renderTimer();renderMetBtn()}
 function metMissing(){const ex=exById(T.ex);return running()&&!MET.on&&!!ex&&!ex.trainer&&metClock(ex)&&!(CURVE.on&&CURVE.paused)}
-function renderMetBtn(){const pl=playing()&&!metMissing();$('#metGo').textContent=pl?'⏸ Pause':'▶ Play';
-  $('#metStop').disabled=!(MET.on||running()||CURVE.on||CURVE.hold);$('#tbGo').textContent=$('#metGo').textContent;$('#tbStop').disabled=$('#metStop').disabled;renderLadPanel();tabTransport()}
+// This runs 4 times a second (with the timer). On the Mac, rewriting a button's text while the mouse is down on it
+// cancels the click, so the buttons only change when what they show changes.
+function setText(el,t){if(el.textContent!==t)el.textContent=t}
+function setOff(el,v){if(el.disabled!==v)el.disabled=v}
+function renderMetBtn(){const pl=playing()&&!metMissing(),t=pl?'⏸ Pause':'▶ Play',off=!(MET.on||running()||CURVE.on||CURVE.hold);
+  setText($('#metGo'),t);setText($('#tbGo'),t);setOff($('#metStop'),off);setOff($('#tbStop'),off);renderLadPanel();tabTransport()}
 $('#tbGo').onclick=e=>{$('#metGo').click();if(e.detail)e.currentTarget.blur()};$('#tbStop').onclick=()=>$('#metStop').click();
 function setBars(el,html){if(el._h!==html){el._h=html;el.innerHTML=html}}
 function renderLadPanel(){const ex=exById(T.ex),pn=$('#ladPanel');if(!pn)return;
   const on=ladderOn(ex);$('#swLad').classList.toggle('on',on);$('#swLad').hidden=!usesMet(ex);
   if(!ex||ex.trainer){pn.hidden=true;return}pn.hidden=false;
-  const big=$('#lpBig'),sub=$('#lpSub'),reps=$('#lpReps'),bars=$('#lpBars');reps.innerHTML='';const bpm=num($('#bpm').value);
+  const big=$('#lpBig'),sub=$('#lpSub'),reps=$('#lpReps'),bars=$('#lpBars');let repH='';const bpm=num($('#bpm').value);
   big.classList.remove('hold');
   if(!on){const g=+exGoal(ex);
-    if(!g){big.textContent='—';sub.textContent='Set a goal (Edit exercise) for quick picks';setBars(bars,'');return}
-    big.textContent=bpm?Math.round(bpm/g*100)+'%':'—';sub.textContent='of goal ('+trim(g)+' BPM)';
+    if(!g){setText(big,'—');setBars(sub,'Set a goal (Edit exercise) for quick picks');setBars(bars,'');setBars(reps,'');return}
+    setText(big,bpm?Math.round(bpm/g*100)+'%':'—');setBars(sub,'of goal ('+trim(g)+' BPM)');
     setBars(bars,PCTS.map(p=>{const v=Math.round(g*p/100);return'<span class="col" data-v="'+v+'" title="'+p+'% · '+v+' BPM"><i class="'+(v==bpm?'cur':'')+'" style="height:'+Math.round(p/110*58)+'px"></i><b>'+p+'</b></span>'}).join(''));
-    bars.onclick=e=>{const b=e.target.closest('.col');if(b)setTempo(+b.dataset.v)};return}
-  const c=curveSteps(ex);if(!c){big.textContent='—';sub.textContent='Set a goal or a ladder max';setBars(bars,'');return}
+    bars.onclick=e=>{const b=e.target.closest('.col');if(b)setTempo(+b.dataset.v)};setBars(reps,'');return}
+  const c=curveSteps(ex);if(!c){setText(big,'—');setBars(sub,'Set a goal or a ladder max');setBars(bars,'');setBars(reps,'');return}
   const C=CURVE,act=(C.on||C.hold)&&C.ex==T.ex,pre=!act&&LADSTART&&LADSTART.ex==T.ex&&LADSTART.i<c.steps.length?LADSTART.i:-1,idx=act?(C.hold?c.steps.length:C.idx):-1;
   // every bar has its label; with many steps the bars get a little narrower, then the ladder scrolls sideways
   const nC=c.pcts.length,avail=Math.max(220,((pn.parentNode&&pn.parentNode.clientWidth)||900)-240),cw=Math.max(19,Math.min(21,Math.floor(avail/nC))),dense=cw<21;
   bars.classList.toggle('dense',dense);const lab=()=>true;
   const preHold=pre>=0&&LADSTART.stay;
   setBars(bars,c.pcts.map((p,i)=>'<span class="col" data-i="'+i+'" style="width:'+cw+'px" title="'+p+'% · '+c.steps[i]+' BPM"><i class="'+(!act?(i==pre?(preHold?'hold':'cur'):''):i<idx?'done':i==idx?(C.stay?'hold':'cur'):'')+'" style="height:'+Math.round(p/110*58)+'px"></i><b>'+(lab(p,i)?p:'')+'</b></span>').join(''));
-  if(!act){big.textContent=c.pcts[pre<0?0:pre]+'%';big.classList.toggle('hold',preHold);sub.innerHTML=(preHold?'<span style="color:#60a5fa;font-weight:600">hold here</span>':pre>0?'start here':'first tempo')+' · max '+c.max+' BPM'}
-  else if(C.hold){big.textContent='90%';sub.textContent='ladder done · Stop to end'}
-  else{big.textContent=(C.paused?'Paused · ':'')+C.pcts[C.idx]+'%';sub.innerHTML=(C.stay?'<span style="color:#60a5fa;font-weight:600">holding</span>':'ladder step')+' · max '+c.max+' BPM';
-    reps.innerHTML=Array.from({length:C.bars},(_,k)=>'<i class="'+(k<C.rep-(C.counting&&C.kind!='rep'?1:0)&&!(C.counting&&C.kind=='tempo')?'f':'')+'"></i>').join('')}
+  if(!act){setText(big,c.pcts[pre<0?0:pre]+'%');big.classList.toggle('hold',preHold);setBars(sub,(preHold?'<span style="color:#60a5fa;font-weight:600">hold here</span>':pre>0?'start here':'first tempo')+' · max '+c.max+' BPM')}
+  else if(C.hold){setText(big,'90%');setBars(sub,'ladder done · Stop to end')}
+  else{setText(big,(C.paused?'Paused · ':'')+C.pcts[C.idx]+'%');setBars(sub,(C.stay?'<span style="color:#60a5fa;font-weight:600">holding</span>':'ladder step')+' · max '+c.max+' BPM');
+    repH=Array.from({length:C.bars},(_,k)=>'<i class="'+(k<C.rep-(C.counting&&C.kind!='rep'?1:0)&&!(C.counting&&C.kind=='tempo')?'f':'')+'"></i>').join('')}
+  setBars(reps,repH);
   bars.onclick=e=>{const b=e.target.closest('.col');if(!b)return;const i=+b.dataset.i;
     // before it plays: click a tempo to start there; click it again (or double-click) to hold at it from the start
     if(!CURVE.on){if(CURVE.hold&&CURVE.ex==T.ex)return;if(LADSTART&&LADSTART.ex==T.ex&&LADSTART.i==i){LADSTART.stay=!LADSTART.stay;renderLadPanel();return}
