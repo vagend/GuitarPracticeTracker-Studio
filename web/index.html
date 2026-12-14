@@ -206,6 +206,7 @@ label.f>*{color:var(--fg)}
 .stairs i{width:calc(100% - 5px);max-width:16px;border-radius:3px 3px 0 0;border:1.5px solid var(--line);border-bottom:none;position:relative;pointer-events:none}
 .stairs i:hover{border-color:var(--acc)}
 .stairs i.done{background:color-mix(in srgb,var(--acc) 35%,transparent);border-color:transparent}
+.stairs i.next{border-color:var(--acc);border-width:2.5px}
 .stairs i.cur{background:var(--acc);border-color:var(--acc)}
 .stairs i.hold{background:#60a5fa;border-color:#60a5fa;box-shadow:0 0 0 3px rgba(96,165,250,.35)}
 .stairs .col b{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font:500 10px system-ui,sans-serif;color:var(--mut);pointer-events:none}
@@ -1976,20 +1977,23 @@ function renderLadPanel(){const ex=exById(T.ex),pn=$('#ladPanel');if(!pn)return;
     if(!g){setText(big,'—');setBars(sub,'Set a goal (Edit exercise) for quick picks');setBars(bars,'');setBars(reps,'');return}
     setText(big,bpm?Math.round(bpm/g*100)+'%':'—');setBars(sub,'of goal ('+trim(g)+' BPM)');
     setBars(bars,PCTS.map(p=>{const v=Math.round(g*p/100);return'<span class="col" data-v="'+v+'" title="'+p+'% · '+v+' BPM"><i class="'+(v==bpm?'cur':'')+'" style="height:'+Math.round(p/110*58)+'px"></i><b>'+p+'</b></span>'}).join(''));
-    bars.onclick=e=>{const b=e.target.closest('.col');if(b)setTempo(+b.dataset.v)};setBars(reps,'');return}
-  const c=curveSteps(ex);if(!c){setText(big,'—');setBars(sub,'Set a goal or a ladder max');setBars(bars,'');setBars(reps,'');return}
-  const C=CURVE,act=(C.on||C.hold)&&C.ex==T.ex,pre=!act&&LADSTART&&LADSTART.ex==T.ex&&LADSTART.i<c.steps.length?LADSTART.i:-1,idx=act?(C.hold?c.steps.length:C.idx):-1;
+    bars.onpointerdown=null;bars.onclick=e=>{const b=e.target.closest('.col');if(b)setTempo(+b.dataset.v)};setBars(reps,'');return}
+  let c=curveSteps(ex);if(!c){setText(big,'—');setBars(sub,'Set a goal or a ladder max');setBars(bars,'');setBars(reps,'');return}
+  const C=CURVE,act=(C.on||C.hold)&&C.ex==T.ex;
+  // while it runs, show (and click on) the running ladder's own steps, so a click is always the tempo under the mouse
+  if(act&&C.pcts.length)c={steps:C.steps,pcts:C.pcts,ref:C.ref,max:C.max,up:C.pcts.indexOf(110)};
+  const pre=!act&&LADSTART&&LADSTART.ex==T.ex&&LADSTART.i<c.steps.length?LADSTART.i:-1,idx=act?(C.hold?c.steps.length:C.idx):-1;
   // every bar has its label; with many steps the bars get a little narrower, then the ladder scrolls sideways
   const nC=c.pcts.length,avail=Math.max(220,((pn.parentNode&&pn.parentNode.clientWidth)||900)-240),cw=Math.max(19,Math.min(21,Math.floor(avail/nC))),dense=cw<21;
   bars.classList.toggle('dense',dense);const lab=()=>true;
   const preHold=pre>=0&&LADSTART.stay;
-  setBars(bars,c.pcts.map((p,i)=>'<span class="col" data-i="'+i+'" style="width:'+cw+'px" title="'+p+'% · '+c.steps[i]+' BPM"><i class="'+(!act?(i==pre?(preHold?'hold':'cur'):''):i<idx?'done':i==idx?(C.stay?'hold':'cur'):'')+'" style="height:'+Math.round(p/110*58)+'px"></i><b>'+(lab(p,i)?p:'')+'</b></span>').join(''));
+  setBars(bars,c.pcts.map((p,i)=>'<span class="col" data-i="'+i+'" style="width:'+cw+'px" title="'+p+'% · '+c.steps[i]+' BPM"><i class="'+(!act?(i==pre?(preHold?'hold':'cur'):''):i<idx?'done':i==idx?(C.stay?'hold':'cur'):(C.jump&&i==idx+C.jump?'next':''))+'" style="height:'+Math.round(p/110*58)+'px"></i><b>'+(lab(p,i)?p:'')+'</b></span>').join(''));
   if(!act){setText(big,c.pcts[pre<0?0:pre]+'%');big.classList.toggle('hold',preHold);setBars(sub,(preHold?'<span style="color:#60a5fa;font-weight:600">hold here</span>':pre>0?'start here':'first tempo')+' · max '+c.max+' BPM')}
   else if(C.hold){setText(big,'90%');setBars(sub,'ladder done · Stop to end')}
   else{setText(big,(C.paused?'Paused · ':'')+C.pcts[C.idx]+'%');setBars(sub,(C.stay?'<span style="color:#60a5fa;font-weight:600">holding</span>':'ladder step')+' · max '+c.max+' BPM');
     repH=Array.from({length:C.bars},(_,k)=>'<i class="'+(k<C.rep-(C.counting&&C.kind!='rep'?1:0)&&!(C.counting&&C.kind=='tempo')?'f':'')+'"></i>').join('')}
   setBars(reps,repH);
-  bars.onclick=e=>{const b=e.target.closest('.col');if(!b)return;const i=+b.dataset.i;
+  bars.onclick=null;bars.onpointerdown=e=>{if(e.button)return;const b=e.target.closest('.col');if(!b)return;e.preventDefault();const i=+b.dataset.i;
     // before it plays: click a tempo to start there; click it again (or double-click) to hold at it from the start
     if(!CURVE.on){if(CURVE.hold&&CURVE.ex==T.ex)return;if(LADSTART&&LADSTART.ex==T.ex&&LADSTART.i==i){LADSTART.stay=!LADSTART.stay;renderLadPanel();return}
       LADSTART={ex:T.ex,i,stay:false};setTempo(c.steps[i]);return}
