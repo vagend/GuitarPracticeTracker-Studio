@@ -63,6 +63,7 @@ h1{font:600 20px/1.2 Georgia,serif;margin:0}
 .mlab{display:grid;grid-template-rows:16px repeat(3,24px);gap:4px;font-size:12px;color:var(--mut);padding-top:5px;flex:none}
 .mlab span{display:flex;align-items:center}
 .mgrid{display:flex;flex-wrap:wrap;gap:8px;min-width:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.mbar{flex-basis:100%;font:600 12px/1 system-ui,sans-serif;color:var(--mut);margin:4px 0 -2px}
 .mbeat{display:grid;grid-template-columns:repeat(var(--n),24px);grid-template-rows:16px repeat(3,24px);gap:4px;padding:5px;border-radius:9px;background:var(--soft)}
 .mh{font-size:10px;color:var(--mut);text-align:center;line-height:16px}
 .mc{padding:0;border-radius:5px;border:1px solid var(--line);background:var(--card)}
@@ -389,11 +390,10 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
         <button id="curveNext" title="Skip to the next tempo (after the count-in)">Next tempo ⏭</button>
       </div>
       <div class="row" style="margin-top:12px">
-        <label class="row sub" style="gap:6px" title="How many beats make one bar: the top number of the time signature (4 in 4/4, 3 in 3/4). For a groove that's two bars long, double it (8 for two bars of 4/4).">Beats per bar <select id="metBeats"></select></label>
+        <label class="row sub" style="gap:6px" title="How many beats make one bar: the top number of the time signature (4 in 4/4, 3 in 3/4). A longer groove: set the exercise's Length in bars.">Beats per bar <select id="metBeats"></select></label>
         <label class="row sub" style="gap:6px" title="How finely each beat is split: one grid square per quarter note, 8th, 16th or 32nd">Division <select id="metSub"></select></label>
         <label class="chk" title="Splits each beat into 3 (8th triplets), 6 (16th triplets) or 12 (32nd triplets) instead"><input type="checkbox" id="metTrip"> Triplets</label>
       </div>
-      <p class="sub" style="margin:6px 0 0">A bar (also called a measure) is <b id="metBarTxt">4 beats</b>. The numbered circles are those beats; the lit one is playing now. Each exercise keeps its own beats, division and pattern.</p>
       <div class="row" style="gap:12px;align-items:center"><div class="beatdots" id="metDots" title="The beats of the bar; the lit one is playing now"></div><span class="grtag">Count-in</span></div>
       <div class="mwrap">
         <div class="mlab"><span>&nbsp;</span><span>Primary</span><span>Secondary</span><span>Minor</span></div>
@@ -907,7 +907,7 @@ function renderPractice(){
   syncExSel();
   const ex=exById(T.ex),s=exStats(T.ex),m=metricOf(ex);
   $('#exSub').innerHTML=ex?'<span>'+esc(ex.trainer?ex.technique||'':ex.sub||'')+'</span>'+(ex.trainer?'':(ex.tab?'<label class="sw'+(tabOn(ex)?' on':'')+'" id="swTab" title="On: the tab sets the goal, the tempo ladder length and the metronome’s time signature"><i></i>Use tab</label>'+(tabOn(ex)&&STUDIO_APP?'<label class="sw'+(hearTab(ex)?' on':'')+'" id="swHear" title="Studio plays the tab with the metronome: the selected bars, at the tempo the metronome is playing"><i></i>Hear tab</label>':''):'')+'<label class="sw'+(usesMet(ex)?' on':'')+'" id="swMet" title="Off: Practice timer does not start the Metronome"><i></i>Metronome</label>'):'';
-  const stb=$('#swTab');if(stb)stb.onclick=e=>{e.preventDefault();ex.useTab=!ex.useTab;if(CURVE.on||CURVE.hold)curveCancel();TABPTR=null;save();render()};
+  const stb=$('#swTab');if(stb)stb.onclick=e=>{e.preventDefault();ex.useTab=!ex.useTab;if(CURVE.on||CURVE.hold)curveCancel();TABPTR=null;save();render();renderMet()};
   const shr=$('#swHear');if(shr)shr.onclick=e=>{e.preventDefault();setHearTab(ex,!hearTab(ex))};
   if(STUDIO_APP&&hearTab(ex))tabNotes(ex);   // read the tab's notes now, so the first bar is ready
   const sm=$('#swMet');if(sm)sm.onclick=e=>{e.preventDefault();ex.metronome=!usesMet(ex);
@@ -1343,7 +1343,7 @@ $('#dlgEx').addEventListener('close',async()=>{
   const same=D.exercises.find(x=>x.id!==editingEx&&(x.name||'').trim().toLowerCase()==v.name.toLowerCase()&&(x.technique||'')==(v.technique||'')&&(x.sub||'').trim().toLowerCase()==(v.sub||'').toLowerCase());
   // refused: back to the dialog with what you typed, to change the name, technique or subdivision
   if(same){if(base)editingEx=base.id;await tell('There’s already an exercise called “'+v.name+'” with the same technique and subdivision.');$('#dlgEx').showModal();return}
-  if(editingEx!=null){Object.assign(exById(editingEx),v);if(editingEx==T.ex&&!v.metronome&&(CURVE.on||CURVE.hold))curveCancel();if(editingEx==T.ex)followEx()}
+  if(editingEx!=null){Object.assign(exById(editingEx),v);if(editingEx==T.ex&&!v.metronome&&(CURVE.on||CURVE.hold))curveCancel();if(editingEx==T.ex){followEx();renderMet()}}
   else{const id=Math.max(0,...D.exercises.map(x=>x.id))+1;D.exercises.push(Object.assign(base||{},{id},v));if(!running()&&T.acc==0){T.ex=id;saveT()}
     if(base)toast('Added “'+v.name+'” as a new exercise')}
   rtExSaved(editingEx!=null?editingEx:Math.max(...D.exercises.map(x=>x.id)),editingEx==null);save();render();
@@ -1558,12 +1558,12 @@ function tabBarStart(){const ex=exById(T.ex);if(!tabOn(ex))return null;const I=e
   const [num,den]=I.ts[b]||[4,4],base=I.tempo||120,t=I.tempos[b]||base;
   // x/8 bars click on every eighth note; the subdivision under each click halves to match
   const sub=den>=8?Math.max(1,Math.round(M.sub/2)):M.sub;
-  let pat=M.pat;
-  // a metronome bar that spans several tab bars (a 2-bar groove set as 8 beats for a 4/4 tab): each tab bar plays its part of it
-  const g=M.beats/num;
-  if(sub==M.sub&&num<M.beats&&Number.isInteger(g)){const k=((b-s.from)%g+g)%g,a=k*num*sub,e=a+num*sub;pat={p:M.pat.p.slice(a,e),s:M.pat.s.slice(a,e),m:M.pat.m.slice(a,e)}}
+  let pat=M.pat,off=null;
+  // the metronome's pattern is one or more bars long; each tab bar plays its part of it, in order
+  const g=M.beats*patBars()/num;
+  if(sub==M.sub&&Number.isInteger(g)){const k=((b-s.from)%g+g)%g,a=k*num*sub,e=a+num*sub;off=a;pat={p:M.pat.p.slice(a,e),s:M.pat.s.slice(a,e),m:M.pat.m.slice(a,e)}}
   else if(num!=M.beats||sub!=M.sub){const k=num+'/'+sub+'/'+(patState().kind=='backbeat'?'rock':'basic');pat=TABPAT[k]||(TABPAT[k]=defPattern(num,sub,patState().kind=='backbeat'?'rock':'basic'))}
-  return{bar:b,beats:num,sub,pat,mult:(t/base)*(den/4),tr:t/base}}
+  return{bar:b,beats:num,sub,pat,off,mult:(t/base)*(den/4),tr:t/base}}
 
 // ---- the tab window (a separate window: Studio passes messages between it and this page) ----
 const TABWIN={open:false,ex:null,lastPos:''};
@@ -1588,7 +1588,7 @@ function tabFromWindow(m){if(!m||!m.type)return;
   if(m.type=='transport'){if(m.cmd=='stop')$('#metStop').click();else $('#metGo').click();return}
   if(m.type=='tabVol'){mixSet('tab',m.v);return}
   const ex=exById(m.ex);if(!ex||!ex.tab)return;
-  if(m.type=='sel'){ex.tabSel=m.from==null?null:{from:m.from,to:m.to};save();if(CURVE.on&&tabOn(ex))CURVE.len=tabLen(ex);render()}
+  if(m.type=='sel'){ex.tabSel=m.from==null?null:{from:m.from,to:m.to};save();if(CURVE.on&&tabOn(ex))CURVE.len=tabLen(ex);render();if(ex.id==T.ex)renderMet()}
   else if(m.type=='track'){ex.tabTrack=m.track|0;save()}
   else if(m.type=='tabProg'){if(m.p==null)delete ex.tabProgram;else ex.tabProgram=m.p|0;save()}   // the tab window's Sound; played from the next bar
   else if(m.type=='edit'){if(STUDIO_APP&&ex.tab.path)studioSend({action:'tabEdit',path:ex.tab.path})}
@@ -1676,32 +1676,41 @@ const VOICES=[['p','Primary','kick','high click'],['s','Secondary','snare','midd
 const MDEF={readyBars:1,repReady:0,beats:4,sub:1,pat:null,kit:'drums',vol:{p:1,s:.8,m:.5},master:.8,withTimer:false,follow:true,samples:{}};
 D.settings.metro=Object.assign(clone(MDEF),D.settings.metro||{});
 const MC=()=>D.settings.metro||(D.settings.metro=clone(MDEF));
-function defPattern(beats,sub,kind){const n=beats*sub,r={p:[],s:[],m:[]};
+// The pattern is as long as the exercise (Length, in bars; with Use tab, the tab bars it plays), up to 8 bars.
+function patBars(){const ex=typeof T!='undefined'&&exById(T.ex);if(!ex||ex.trainer)return 1;return Math.max(1,Math.min(8,(tabOn(ex)?tabLen(ex):ex.lenBars)||1))}
+function tileBars(r,bars){if(bars<=1)return r;const t={p:[],s:[],m:[]};for(let k=0;k<bars;k++)for(const v of['p','s','m'])t[v]=t[v].concat(r[v]);return t}
+function defPattern(beats,sub,kind,bars){return tileBars(defPattern1(beats,sub,kind),bars||1)}
+function defPattern1(beats,sub,kind){const n=beats*sub,r={p:[],s:[],m:[]};
   for(let i=0;i<n;i++){const b=i%sub==0,bi=Math.floor(i/sub);
     if(kind=='rock'){r.p.push(b&&bi%2==0);r.s.push(b&&bi%2==1);r.m.push(true)}
     else if(kind=='beats'){r.p.push(i==0);r.s.push(b&&i!=0);r.m.push(false)}
     else if(kind=='clear'){r.p.push(false);r.s.push(false);r.m.push(false)}
     else{r.p.push(i==0);r.s.push(b&&i!=0);r.m.push(!b)}}
   return r}
-function resizePattern(old,ob,os,nb,ns){
-  if(!old)return defPattern(nb,ns,'basic');
+// resizes bar by bar; more bars repeat the old ones, fewer drop the last
+function resizePattern(old,ob,os,nb,ns,obars,nbars){obars=obars||1;nbars=nbars||1;
+  if(!old)return defPattern(nb,ns,'basic',nbars);const n=ob*os,r={p:[],s:[],m:[]};
+  for(let k=0;k<nbars;k++){const j=k%obars,one=resize1({p:old.p.slice(j*n,j*n+n),s:old.s.slice(j*n,j*n+n),m:old.m.slice(j*n,j*n+n)},ob,os,nb,ns);
+    for(const v of['p','s','m'])r[v]=r[v].concat(one[v])}
+  return r}
+function resize1(old,ob,os,nb,ns){
   const n=nb*ns,r={p:[],s:[],m:[]},anyM=old.m.some(Boolean),fillM=anyM||(os==1&&ns>1);
   for(let i=0;i<n;i++){const b=i%ns==0,bi=Math.floor(i/ns);
     if(b&&bi<ob){const oi=bi*os;r.p.push(!!old.p[oi]);r.s.push(!!old.s[oi]);r.m.push(anyM?!!old.m[oi]:false)}
     else if(b){r.p.push(false);r.s.push(true);r.m.push(false)}
     else{r.p.push(false);r.s.push(false);r.m.push(fillM)}}
   return r}
-{const M=MC();if(!M.pat||M.pat.p.length!=M.beats*M.sub)M.pat=defPattern(M.beats,M.sub,'basic')}
-function setMeter(beats,sub){const M=MC();if(beats==M.beats&&sub==M.sub)return;M.pat=resizePattern(M.pat,M.beats,M.sub,beats,sub);M.beats=beats;M.sub=sub;save();renderMet()}
+{const M=MC();if(!M.pat||M.pat.p.length%(M.beats*M.sub))M.pat=defPattern(M.beats,M.sub,'basic')}
+function setMeter(beats,sub){const M=MC();if(beats==M.beats&&sub==M.sub)return;const ob=Math.max(1,Math.round(M.pat.p.length/(M.beats*M.sub)));M.pat=resizePattern(M.pat,M.beats,M.sub,beats,sub,ob,patBars());M.beats=beats;M.sub=sub;save();renderMet()}
 // Each exercise keeps its own pattern choice: Basic, Backbeat, Custom (its own grid) or Clear.
 // Custom starts as beats only; tapping the grid makes the pattern this exercise's Custom.
 function patState(){const ex=exById(T.ex),M=MC();if(ex&&!ex.trainer)return ex.metPat||(ex.metPat={kind:'basic'});return M.patState||(M.patState={kind:'basic'})}
-function syncPat(){const M=MC(),st=patState(),n=M.beats*M.sub;
-  if(st.kind=='custom'){const c=st.custom;
-    M.pat=c&&c.p&&c.p.length==c.beats*c.sub?(c.beats==M.beats&&c.sub==M.sub?clone({p:c.p,s:c.s,m:c.m}):resizePattern(c,c.beats,c.sub,M.beats,M.sub)):defPattern(M.beats,M.sub,'beats')}
-  else M.pat=defPattern(M.beats,M.sub,st.kind=='backbeat'?'rock':st.kind=='clear'?'clear':'basic');
-  if(M.pat.p.length!=n)M.pat=defPattern(M.beats,M.sub,'basic')}
-function keepCustom(){const M=MC(),st=patState();st.kind='custom';st.custom={beats:M.beats,sub:M.sub,p:M.pat.p.slice(),s:M.pat.s.slice(),m:M.pat.m.slice()};save()}
+function syncPat(){const M=MC(),st=patState(),PB=patBars(),n=M.beats*M.sub*PB;
+  if(st.kind=='custom'){const c=st.custom,cb=c&&(c.bars||1);
+    M.pat=c&&c.p&&c.p.length==c.beats*c.sub*cb?(c.beats==M.beats&&c.sub==M.sub&&cb==PB?clone({p:c.p,s:c.s,m:c.m}):resizePattern(c,c.beats,c.sub,M.beats,M.sub,cb,PB)):defPattern(M.beats,M.sub,'beats',PB)}
+  else M.pat=defPattern(M.beats,M.sub,st.kind=='backbeat'?'rock':st.kind=='clear'?'clear':'basic',PB);
+  if(M.pat.p.length!=n)M.pat=defPattern(M.beats,M.sub,'basic',PB)}
+function keepCustom(){const M=MC(),st=patState();st.kind='custom';st.custom={beats:M.beats,sub:M.sub,bars:patBars(),p:M.pat.p.slice(),s:M.pat.s.slice(),m:M.pat.m.slice()};save()}
 function subFromText(t){t=(t||'').toLowerCase();if(!t.trim())return 0;const tri=/trip/.test(t);
   if(/32/.test(t))return tri?12:8;if(/16/.test(t))return tri?6:4;if(/\b8|eighth/.test(t))return tri?3:2;if(/quarter|\b4/.test(t))return tri?3:1;return 0}
 const MET={on:false,step:0,next:0,w:null,iv:null,q:[],taps:[],lit:[],eng:false,out:[],sent:{},tabOut:[],tabProg:null};
@@ -1818,12 +1827,14 @@ function metPump(){
   if(!MET.on||(!MET.eng&&!actx))return;const M=MC(),now=mNow(),ahead=MET.eng?.25:.12;
   if(MET.next<now-.2)MET.next=now+.05;
   while(MET.next<now+ahead){
-    if(MET.step==0){if(CURVE.on&&!CURVE.paused)curveBar();else if(CURVE.hold&&CURVE.ex==T.ex)holdBar();MET.bar=tabBarStart();playTabBar(MET.bar,MET.next)}   // a new bar (from the tab when it's in use)
-    const B=MET.bar,sub=B?B.sub:M.sub,n=(B?B.beats:M.beats)*sub,i=MET.step%n,P=B?B.pat:M.pat;const dur=60/(metTempo()*(B?B.mult:1))/sub;
+    if(MET.step==0){if(CURVE.on&&!CURVE.paused)curveBar();else if(CURVE.hold&&CURVE.ex==T.ex)holdBar();MET.bar=tabBarStart();playTabBar(MET.bar,MET.next)   // a new bar (from the tab when it's in use)
+      // which bar of the pattern: with the ladder, the bar of the repeat (a count-in doesn't count); otherwise the next one
+      const PB=patBars();MET.pbar=(CURVE.on||CURVE.hold)&&CURVE.ex==T.ex?(CURVE.counting||CURVE.first?0:((CURVE.bar||1)-1)%PB):((MET.pbar??-1)+1)%PB}
+    const B=MET.bar,sub=B?B.sub:M.sub,n=(B?B.beats:M.beats)*sub,i=MET.step%n,o=B?B.off:MET.pbar*n,P=B?B.pat:M.pat,pi=B?i:o+i;const dur=60/(metTempo()*(B?B.mult:1))/sub;
     const gr=(CURVE.on||CURVE.hold)&&CURVE.counting;
     if(gr||CURVE.on&&CURVE.first){if(gr&&i%sub==0)readyClick(MET.next,i==0)}
-    else for(const v of['p','s','m'])if(P[v][i])voice(v,MET.next);
-    MET.q.push({i,t:MET.next,g:gr,tb:B&&!gr?B.bar:-1,f:i/n,sub,B:!!B,bpm:metTempo()*(B?B.tr:1)});MET.next+=dur;MET.step=(i+1)%n}
+    else for(const v of['p','s','m'])if(P[v][pi])voice(v,MET.next);
+    MET.q.push({i,gi:o==null?null:o+i,t:MET.next,g:gr,tb:B&&!gr?B.bar:-1,f:i/n,sub,B:!!B,bpm:metTempo()*(B?B.tr:1)});MET.next+=dur;MET.step=(i+1)%n}
   if(MET.eng)engFlush()}
 function metDraw(){
   if(!MET.on)return;const now=MET.eng?engNow()-ENG.lat:actx.currentTime;let cur=null;
@@ -1837,12 +1848,12 @@ function showNowTempo(q){let v=q&&q.B?Math.round(q.bpm):null;if(v!=null&&v==Math
   $('#bpmNow').innerHTML=v!=null?'· <b style="color:var(--acc)">♩ = '+v+'</b>':''}
 function lightStep(i,q){MET.lit.forEach(e=>e.classList.remove('now'));const M=MC(),sub=q&&q.B?q.sub:M.sub;
   // a tab bar in another meter than the metronome's grid lights only the beat dots
-  MET.lit=q&&q.B&&sub!=M.sub?[]:[...document.querySelectorAll('#metGrid [data-i="'+i+'"]')];
+  MET.lit=q&&q.gi==null?[]:[...document.querySelectorAll('#metGrid [data-i="'+(q?q.gi:i)+'"]')];
   if(i%sub==0){const d=$('#metDots').children[i/sub];if(d)MET.lit.push(d)}MET.lit.forEach(e=>e.classList.add('now'))}
 function metStart(){
   if(!metClock(exById(T.ex)))return;   // metronome switched off for this exercise (and no tab to hear): no clicks and no beat lights
   const a=audio(),eng=engReady();if(!a&&!eng)return;MET.eng=eng;if(eng)engSyncSamples();else loadSamples();
-  MET.on=true;MET.step=0;MET.next=mNow()+(eng?.15:.08);MET.q=[];TABPTR=null;MET.bar=null;MET.tabProg=null;MET.ring={};MET.tabLast=null;
+  MET.on=true;MET.step=0;MET.pbar=-1;MET.next=mNow()+(eng?.15:.08);MET.q=[];TABPTR=null;MET.bar=null;MET.tabProg=null;MET.ring={};MET.tabLast=null;
   if(eng){const ex=exById(T.ex);if(hearTab(ex))tabNotes(ex);tabVolSend()}
   if(!MET.w){try{MET.w=new Worker(URL.createObjectURL(new Blob(["let t=null;onmessage=e=>{clearInterval(t);if(e.data=='start')t=setInterval(()=>postMessage(0),25)}"],{type:'text/javascript'})));MET.w.onmessage=metPump}catch(e){MET.w=null}}
   if(MET.w)MET.w.postMessage('start');else MET.iv=setInterval(metPump,25);
@@ -1989,14 +2000,15 @@ function renderMet(){
   const M=MC();
   $('#metBeats').innerHTML=Array.from({length:12},(_,i)=>'<option'+(i+1==M.beats?' selected':'')+'>'+(i+1)+'</option>').join('');
   const base=UNTRIP[M.sub]||M.sub;$('#metSub').innerHTML=SUBS_M.map(([v,n])=>'<option value="'+v+'"'+(v==base?' selected':'')+'>'+n+'</option>').join('');
-  $('#metTrip').checked=!!UNTRIP[M.sub];$('#metTrip').disabled=base==1;$('#metBarTxt').textContent=M.beats+' beat'+(M.beats==1?'':'s');
+  $('#metTrip').checked=!!UNTRIP[M.sub];$('#metTrip').disabled=base==1;
   syncPat();$$('#metCard [data-pre]').forEach(b=>b.classList.toggle('on',b.dataset.pre==patState().kind));
   $('#metDots').innerHTML=Array.from({length:M.beats},(_,b)=>'<i class="'+(M.pat.p[b*M.sub]?'pb':'')+'">'+(b+1)+'</i>').join('');
   const lab=['1','e','&','a'],tl=['1','trip','let'];
-  let h='';for(let b=0;b<M.beats;b++){
+  const PB=patBars();let h='';for(let gb=0;gb<M.beats*PB;gb++){const b=gb%M.beats;
+    if(PB>1&&b==0)h+='<div class="mbar">Bar '+(gb/M.beats+1)+' of '+PB+'</div>';
     h+='<div class="mbeat" style="--n:'+M.sub+'">';
     for(let k=0;k<M.sub;k++){const t=k==0?b+1:M.sub==4?lab[k]:M.sub==3?tl[k]:M.sub==2?'&':M.sub==8&&k%2==0?lab[k/2]:M.sub==6&&k%2==0?tl[k/2]:M.sub==12&&k%4==0?tl[k/4]:'';h+='<span class="mh">'+t+'</span>'}
-    for(const v of['p','s','m'])for(let k=0;k<M.sub;k++){const i=b*M.sub+k;h+='<button class="mc '+v+(M.pat[v][i]?' on':'')+'" data-v="'+v+'" data-i="'+i+'" aria-label="'+v+' step '+(i+1)+'"></button>'}
+    for(const v of['p','s','m'])for(let k=0;k<M.sub;k++){const i=gb*M.sub+k;h+='<button class="mc '+v+(M.pat[v][i]?' on':'')+'" data-v="'+v+'" data-i="'+i+'" aria-label="'+v+' step '+(i+1)+'"></button>'}
     h+='</div>'}
   $('#metGrid').innerHTML=h;
   // keyboard (Enter/Space) still toggles one cell; mouse/touch use the drag painter below
@@ -2041,7 +2053,7 @@ $('#swLad').onclick=e=>{e.preventDefault();const ex=exById(T.ex);if(!ex)return;e
   if(!ex.ladderOn&&(CURVE.on||CURVE.hold))curveCancel();renderLadPanel();renderMetBtn()};
 selAll($('#bpm'));selAll($('#curveBars'));selAll($('#exLen'));selAll($('#exMax'));
 $('#ladSec').addEventListener('toggle',()=>{const o=$('#ladSec').open;if((D.settings.ladOpen!==false)!=o){D.settings.ladOpen=o;save()}});
-$('#exLen').oninput=e=>{const ex=exById(T.ex),v=Math.round(num(e.target.value)||0);if(ex&&v>0){ex.lenBars=Math.min(64,v);save();if(CURVE.on)CURVE.len=ex.lenBars}};
+$('#exLen').oninput=e=>{const ex=exById(T.ex),v=Math.round(num(e.target.value)||0);if(ex&&v>0){ex.lenBars=Math.min(64,v);save();if(CURVE.on)CURVE.len=ex.lenBars;renderMet()}};   // the metronome pattern is this many bars
 $('#exLen').onchange=e=>{const ex=exById(T.ex);if(!ex)return;e.target.value=ex.lenBars||1;renderCurve()};
 $('#exMax').onchange=e=>{const ex=exById(T.ex);if(!ex)return;const v=num(e.target.value);ex.curveMax=v>0?Math.round(v*100)/100:null;save();ladApply();renderCurve();toast(ex.curveMax?'Ladder max set to '+trim(ex.curveMax)+' BPM':'Ladder max cleared — the ladder will top out at the goal + 10%')};
 for(const id of ['exLen','exMax','curveBars'])$('#'+id).addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();e.target.blur()}});
@@ -2049,10 +2061,10 @@ $('#curveGo').onclick=()=>{audio();(CURVE.on||CURVE.hold)?curveEnd():curveStart(
 $('#curveReady').onchange=e=>{const ex=exById(T.ex);if(!ex)return;ex.readyBars=+e.target.value;save();if(CURVE.on)CURVE.ready=ex.readyBars;renderCurve()};
 for(const [id,k] of [['ladLo','ladLo'],['ladStep','ladStep'],['ladFine','ladFine']])
   $('#'+id).onchange=e=>{const ex=exById(T.ex);if(!ex)return;ex[k]=+e.target.value;save();LADSTART=null;ladApply();renderCurve()};
-$('#curveRepReady').addEventListener('change',()=>ladApply());
 $('#curvePrev').onclick=()=>curveSkip(-1);$('#curveNext').onclick=()=>curveSkip(1);
 $('#curveStay').onclick=()=>{CURVE.stay=!CURVE.stay;curveInfo()};
-$('#curveRepReady').onchange=e=>{const ex=exById(T.ex);if(!ex)return;ex.repReady=+e.target.value;save();if(CURVE.on)CURVE.repReady=ex.repReady;renderCurve()};
+// (ladApply re-renders the ladder settings, so it runs after the new value is saved, not before)
+$('#curveRepReady').onchange=e=>{const ex=exById(T.ex);if(!ex)return;ex.repReady=+e.target.value;save();if(CURVE.on)CURVE.repReady=ex.repReady;ladApply();renderCurve()};
 $('#curveBars').oninput=e=>{const ex=exById(T.ex),v=Math.round(num(e.target.value)||0);if(ex&&v>0){ex.curveBars=Math.min(64,v);save();if(CURVE.on)CURVE.bars=ex.curveBars}};
 $('#curveBars').onchange=e=>{const ex=exById(T.ex),v=Math.round(num(e.target.value)||0);if(ex&&v>0){ex.curveBars=Math.min(64,v);save();if(CURVE.on)CURVE.bars=ex.curveBars}renderCurve()};
 $('#metKit').onchange=e=>{MC().kit=e.target.value;save();renderMet()};
