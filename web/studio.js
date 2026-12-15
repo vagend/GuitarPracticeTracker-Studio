@@ -8,6 +8,9 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.4', 'Dec 14, 2026', [
+    'Metronome: up to 5 extra rows per exercise (+ Row under the pattern): built-in drums from MuseScore General (crash, ride, ride bell, open and pedal hi-hat, splash, china, toms, clap, tambourine, cowbell and more) or your own sounds (up to 5, under Sounds & options). Remove a row with its \u2715. Other exercises don\u2019t show them.',
+    'Metronome: Division is what you see and what plays. A Custom pattern keeps finer hits when you switch to a coarser division (\u2022\u2022 marks them) and plays them again when you switch back. Drag out a rhythm at quarter notes, then add triplets.',
+    'Metronome: bars of the pattern sit side by side when there\u2019s room, and the pattern can be folded away (click Pattern).',
     'Metronome pattern: the row names line up with the squares again, and every line of squares has its own (with several bars, or when they wrap).',
     'Metronome: rename the Primary, Secondary and Minor rows under Sounds & options (click the name). Clear it to go back to the built-in name.',
     'Play, Pause and Stop answer every mouse click on the Mac (some clicks used to be ignored).',

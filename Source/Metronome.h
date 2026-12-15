@@ -18,8 +18,10 @@ public:
     enum Sound { drumsP, drumsS, drumsM,      // kick, snare, hi-hat
                  clickP, clickS, clickM,      // high, middle, low click
                  readyAccent, readyBeat,      // the tempo ladder's count-in
-                 userP, userS, userM,         // your own samples
-                 numSounds };
+                 userP, userS, userM,         // your own samples for the three main rows; then more
+                 numSounds = userP + 32 };    // sample slots (extra rows: your sounds and the built-in drums)
+    static constexpr int numUser = numSounds - userP;
+    static constexpr int noFallback = 255;    // a hit whose sample isn't loaded plays nothing
 
     Metronome()
     {
@@ -33,12 +35,14 @@ public:
     // Seconds of audio the engine has played (its clock). Hits are scheduled on it.
     double now() const noexcept { return clock.load(); }
 
-    // A sound at `time` on the clock. `fallback` plays instead if `sound` is one of your samples
-    // and that sample isn't loaded (yet).
+    // A sound at `time` on the clock. `fallback` plays instead if `sound` is a sample slot
+    // and that sample isn't loaded (yet); noFallback: nothing plays then.
     void schedule (double time, int sound, int fallback, float gain)
     {
-        if (! juce::isPositiveAndBelow (sound, (int) numSounds) || ! juce::isPositiveAndBelow (fallback, (int) userP))
+        if (! juce::isPositiveAndBelow (sound, (int) numSounds))
             return;
+        if (! juce::isPositiveAndBelow (fallback, (int) userP))
+            fallback = noFallback;
         const auto scope = fifo.write (1);
         if (scope.blockSize1 > 0)
             hits[(size_t) scope.startIndex1] = { time, (juce::uint8) sound, (juce::uint8) fallback,
@@ -48,11 +52,12 @@ public:
     // Stopped or restarted: forget hits that haven't played yet (sounds already playing ring out).
     void clearScheduled() noexcept { ++generation; }
 
-    // Your sample for one voice (0 primary, 1 secondary, 2 minor), as the file's bytes; empty removes it.
+    // A sample for one slot (0 primary, 1 secondary, 2 minor, then the extra rows' sounds), as the file's bytes;
+    // empty removes it.
     // Returns an error ("unreadable" or "long") or an empty string.
     juce::String setUserSample (int voice, const juce::MemoryBlock& file)
     {
-        if (! juce::isPositiveAndBelow (voice, 3))
+        if (! juce::isPositiveAndBelow (voice, numUser))
             return "unreadable";
 
         std::unique_ptr<Buffer> fresh;
@@ -160,7 +165,12 @@ private:
     {
         const Buffer* b = h.sound >= userP ? user[(size_t) (h.sound - userP)].get() : nullptr;
         if (b == nullptr)
-            b = &builtIn[(size_t) (h.sound >= userP ? h.fallback : h.sound)];
+        {
+            const int s = h.sound >= userP ? h.fallback : h.sound;
+            if (s >= userP)
+                return;   // a sample that isn't loaded, with nothing to play instead
+            b = &builtIn[(size_t) s];
+        }
 
         // a free voice, or the one that has played longest
         Voice* best = &voices[0];
@@ -299,7 +309,7 @@ private:
     //==============================================================================
     juce::AudioFormatManager formats;
     std::array<Buffer, userP> builtIn;
-    std::array<std::unique_ptr<Buffer>, 3> user;
+    std::array<std::unique_ptr<Buffer>, numUser> user;
     juce::CriticalSection soundLock;   // guards `user` and the voices playing it
 
     static constexpr int fifoSize = 1024;

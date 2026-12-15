@@ -60,13 +60,18 @@ h1{font:600 20px/1.2 Georgia,serif;margin:0}
 #metCard.gr .grtag{display:inline-block}
 #metCard.gr .beatdots i.now{background:var(--e3);border-color:var(--e3);color:#1a1204}
 .mwrap{display:flex;gap:8px;align-items:flex-start}
-.mlab{display:grid;grid-template-rows:16px repeat(3,24px);gap:4px;font-size:12px;color:var(--mut);padding:5px 0;flex:none;max-width:110px}
+.mlab{display:grid;grid-template-rows:16px repeat(var(--r,3),24px);gap:4px;font-size:12px;color:var(--mut);padding:5px 0;flex:none;max-width:110px}
 .mlab span{display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vlab{font:inherit;font-weight:700;color:var(--fg);background:transparent;border:1px solid transparent;border-radius:6px;padding:1px 4px;margin-left:-5px;width:100%;max-width:200px}
 .vlab:hover{border-color:var(--line)}.vlab:focus{border-color:var(--acc);outline:none;background:var(--card)}
-.mgrid{display:flex;flex-wrap:wrap;gap:8px;min-width:0;touch-action:none;user-select:none;-webkit-user-select:none}
-.mbar{flex-basis:100%;font:600 12px/1 system-ui,sans-serif;color:var(--mut);margin:4px 0 -2px}
-.mbeat{display:grid;grid-template-columns:repeat(var(--n),24px);grid-template-rows:16px repeat(3,24px);gap:4px;padding:5px;border-radius:9px;background:var(--soft)}
+.mgrid{display:flex;flex-wrap:wrap;gap:10px 22px;min-width:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.mbarbox{display:flex;flex-direction:column;gap:4px;min-width:0}.mbeats{display:flex;flex-wrap:wrap;gap:8px}
+.mbar{font:600 12px/1 system-ui,sans-serif;color:var(--mut);margin-top:2px}
+.mbeat{display:grid;grid-template-columns:repeat(var(--n),24px);grid-template-rows:16px repeat(var(--r,3),24px);gap:4px;padding:5px;border-radius:9px;background:var(--soft)}
+.mc{position:relative}.mc.fine::after{content:'••';position:absolute;left:0;right:0;bottom:1px;font:700 8px/8px system-ui;letter-spacing:1px;color:var(--acc);text-align:center}.mc.fine.on::after{color:var(--accfg,#1a1205)}
+.mlab .xdel{border:0;background:none;color:var(--mut);padding:0 0 0 4px;font-size:13px;line-height:1;cursor:pointer}.mlab .xdel:hover{color:var(--fg)}
+#patSec>summary{cursor:pointer;color:var(--mut);margin:2px 0 8px}#patSec>summary b{color:var(--fg);font-weight:600}
+.addrow{font-size:13px;padding:4px 8px;max-width:160px}
 .mh{font-size:10px;color:var(--mut);text-align:center;line-height:16px}
 .mc{padding:0;border-radius:5px;border:1px solid var(--line);background:var(--card)}
 .mc.on.p{background:var(--acc);border-color:var(--acc)}
@@ -398,6 +403,7 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
         <label class="chk" title="Splits each beat into 3 (8th triplets), 6 (16th triplets) or 12 (32nd triplets) instead"><input type="checkbox" id="metTrip"> Triplets</label>
       </div>
       <div class="row" style="gap:12px;align-items:center"><div class="beatdots" id="metDots" title="The beats of the bar; the lit one is playing now"></div><span class="grtag" style="font-weight:700">Count-in</span></div>
+      <details id="patSec" open><summary>Pattern <b id="patSum"></b></summary>
       <div class="mwrap">
         <div class="mgrid" id="metGrid"></div>
       </div>
@@ -407,14 +413,17 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
         <button class="chip" data-pre="backbeat" title="Primary on 1 and 3, secondary on 2 and 4 (the backbeat), minor on every division">Backbeat</button>
         <button class="chip" data-pre="custom" title="This exercise’s own pattern">Custom</button>
         <button class="chip" data-pre="clear">Clear</button>
+        <select id="metAddRow" class="addrow" title="Add a row with another sound to this exercise’s pattern (up to 5): a built-in drum or your own sample" aria-label="Add a row"></select>
       </div>
       <p class="sub" style="margin:8px 0 0">Tap the squares to turn sounds on and off; your changes become this exercise’s Custom pattern.</p>
+      </details>
       <details id="metMore" style="margin-top:12px">
         <summary>Sounds &amp; options</summary>
         <div style="margin-top:10px">
           <label class="row sub" style="gap:6px;margin-bottom:10px">Built-in sounds
             <select id="metKit"><option value="drums">Drum kit (kick, snare, hi-hat)</option><option value="click">Classic click (high, middle, low)</option></select></label>
           <div id="metVoices"></div>
+          <div id="metExtra"></div>
           <label class="row sub" style="gap:8px;margin-top:6px">Master volume <input type="range" id="metMaster" min="0" max="1" step="0.05" style="flex:1"></label>
           <label class="row sub" id="tabVolRow" style="gap:8px;margin-top:6px" hidden>Tab volume <input type="range" id="tabVol" min="0" max="1.5" step="0.05" style="flex:1"></label>
           <input type="file" id="metFile" accept="audio/*,.wav,.aif,.aiff,.mp3,.m4a,.ogg,.flac" hidden>
@@ -1564,7 +1573,7 @@ function tabBarStart(){const ex=exById(T.ex);if(!tabOn(ex))return null;const I=e
   let pat=M.pat,off=null;
   // the metronome's pattern is one or more bars long; each tab bar plays its part of it, in order
   const g=M.beats*patBars()/num;
-  if(sub==M.sub&&Number.isInteger(g)){const k=((b-s.from)%g+g)%g,a=k*num*sub,e=a+num*sub;off=a;pat={p:M.pat.p.slice(a,e),s:M.pat.s.slice(a,e),m:M.pat.m.slice(a,e)}}
+  if(sub==M.sub&&Number.isInteger(g)){const k=((b-s.from)%g+g)%g,a=k*num*sub,e=a+num*sub;off=a;pat={};for(const v of VK(M.pat))pat[v]=M.pat[v].slice(a,e)}
   else if(num!=M.beats||sub!=M.sub){const k=num+'/'+sub+'/'+(patState().kind=='backbeat'?'rock':'basic');pat=TABPAT[k]||(TABPAT[k]=defPattern(num,sub,patState().kind=='backbeat'?'rock':'basic'))}
   return{bar:b,beats:num,sub,pat,off,mult:(t/base)*(den/4),tr:t/base}}
 
@@ -1679,19 +1688,39 @@ const VOICES=[['p','Primary','kick','high click'],['s','Secondary','snare','midd
 const MDEF={readyBars:1,repReady:0,beats:4,sub:1,pat:null,kit:'drums',vol:{p:1,s:.8,m:.5},master:.8,withTimer:false,follow:true,samples:{}};
 D.settings.metro=Object.assign(clone(MDEF),D.settings.metro||{});
 const MC=()=>D.settings.metro||(D.settings.metro=clone(MDEF));
+// Extra rows: an exercise's Custom pattern can have up to 5 more rows, each playing a built-in drum (from the
+// MuseScore General kit, web/vendor/drums) or one of your own sounds (up to 5, shared by all exercises).
+// Studio's engine has a sample slot for each: 0-2 the main rows, 3-7 your sounds, 8 on the drums.
+const DRUMS=[['kick','Kick'],['snare','Snare'],['stick','Side stick'],['clap','Clap'],['hhclosed','Closed hi-hat'],['hhpedal','Pedal hi-hat'],
+  ['hhopen','Open hi-hat'],['crash','Crash'],['crash2','Crash 2'],['splash','Splash'],['china','China'],['ride','Ride'],['ride2','Ride 2'],['bell','Ride bell'],
+  ['tomhigh','High tom'],['tommid','Middle tom'],['tomfloor','Floor tom'],['tambourine','Tambourine'],['cowbell','Cowbell']];
+const USLOTS=['u1','u2','u3','u4','u5'],MAXROWS=5;
+const sndSlot=id=>id=='p'?0:id=='s'?1:id=='m'?2:USLOTS.includes(id)?2+ +id.slice(1):8+DRUMS.findIndex(d=>d[0]==id);
+const sndName=id=>{const d=DRUMS.find(x=>x[0]==id);if(d)return d[1];const u=(MC().extra||{})[id];return u?u.name:'Missing sound'};
+let PROWS=[];   // the sounds of the extra rows of the pattern on screen
+const VK=P=>['p','s','m'].concat(Object.keys(P||{}).filter(k=>/^x\d$/.test(k)).sort());
+// A Custom pattern keeps its hits at 24 steps a beat (fits every division). What you see is what plays: the
+// division on screen picks which of them are shown and played; finer ones stay stored for when you switch back.
+const FINE=24;
+function customView(c,sub){const nb=c.beats*(c.bars||1),r={};
+  for(const v of VK(c)){const a=[];for(let b=0;b<nb;b++)for(let k=0;k<sub;k++){const q=k*c.sub;a.push(q%sub==0&&!!c[v][b*c.sub+q/sub])}r[v]=a}return r}
+function toFine(o){if(o.sub==FINE)return clone(o);const c={beats:o.beats,sub:FINE,bars:o.bars||1,rows:(o.rows||[]).slice()},n=o.beats*(o.bars||1);
+  for(const v of VK(o)){const a=Array(n*FINE).fill(false);(o[v]||[]).forEach((on,i)=>{if(on)a[Math.floor(i/o.sub)*FINE+(i%o.sub)*(FINE/o.sub)]=true});c[v]=a}return c}
 // the row names (Primary, Secondary, Minor) can be renamed under Sounds & options
 const vName=v=>{const M=MC(),n=M.names&&M.names[v];return n||VOICES.find(x=>x[0]==v)[1]};
 // The names go at the start of every line of squares: with several bars, or when the squares wrap, each line gets its own.
 function gridLabels(){const g=$('#metGrid');if(!g)return;g.querySelectorAll('.mlab').forEach(x=>x.remove());
-  const lab='<span>&nbsp;</span>'+['p','s','m'].map(v=>'<span title="'+esc(vName(v))+'">'+esc(vName(v))+'</span>').join('');let top=null;
-  for(const b of g.querySelectorAll('.mbeat')){const pr=b.previousElementSibling;
-    if(!pr||pr.classList.contains('mbar')||b.offsetTop>top+2){const l=document.createElement('div');l.className='mlab';l.innerHTML=lab;g.insertBefore(l,b)}
-    top=b.offsetTop}
+  const lab='<span>&nbsp;</span>'+['p','s','m'].map(v=>'<span title="'+esc(vName(v))+'">'+esc(vName(v))+'</span>').join('')+
+    PROWS.map((id,k)=>'<span title="'+esc(sndName(id))+'">'+esc(sndName(id))+'<button class="xdel" data-k="'+k+'" title="Remove this row from this exercise" aria-label="Remove the '+esc(sndName(id))+' row">✕</button></span>').join('');let top=null;
+  // bars sit side by side when there's room: a line starts wherever a beat is lower than the one before it
+  for(const b of g.querySelectorAll('.mbeat')){const t=b.getBoundingClientRect().top;
+    if(top==null||t>top+2){const l=document.createElement('div');l.className='mlab';l.style.setProperty('--r',3+PROWS.length);l.innerHTML=lab;b.parentNode.insertBefore(l,b)}
+    top=b.getBoundingClientRect().top}
   gridLabels.w=g.clientWidth}
 if(window.ResizeObserver)new ResizeObserver(()=>{const g=$('#metGrid');if(g&&g.clientWidth!==gridLabels.w)gridLabels()}).observe(document.getElementById('metGrid'));
 // The pattern is as long as the exercise (Length, in bars; with Use tab, the tab bars it plays), up to 8 bars.
 function patBars(){const ex=typeof T!='undefined'&&exById(T.ex);if(!ex||ex.trainer)return 1;return Math.max(1,Math.min(8,(tabOn(ex)?tabLen(ex):ex.lenBars)||1))}
-function tileBars(r,bars){if(bars<=1)return r;const t={p:[],s:[],m:[]};for(let k=0;k<bars;k++)for(const v of['p','s','m'])t[v]=t[v].concat(r[v]);return t}
+function tileBars(r,bars){if(bars<=1)return r;const t={};for(const v of VK(r))t[v]=[];for(let k=0;k<bars;k++)for(const v of VK(r))t[v]=t[v].concat(r[v]);return t}
 function defPattern(beats,sub,kind,bars){return tileBars(defPattern1(beats,sub,kind),bars||1)}
 function defPattern1(beats,sub,kind){const n=beats*sub,r={p:[],s:[],m:[]};
   for(let i=0;i<n;i++){const b=i%sub==0,bi=Math.floor(i/sub);
@@ -1702,28 +1731,49 @@ function defPattern1(beats,sub,kind){const n=beats*sub,r={p:[],s:[],m:[]};
   return r}
 // resizes bar by bar; more bars repeat the old ones, fewer drop the last
 function resizePattern(old,ob,os,nb,ns,obars,nbars){obars=obars||1;nbars=nbars||1;
-  if(!old)return defPattern(nb,ns,'basic',nbars);const n=ob*os,r={p:[],s:[],m:[]};
-  for(let k=0;k<nbars;k++){const j=k%obars,one=resize1({p:old.p.slice(j*n,j*n+n),s:old.s.slice(j*n,j*n+n),m:old.m.slice(j*n,j*n+n)},ob,os,nb,ns);
-    for(const v of['p','s','m'])r[v]=r[v].concat(one[v])}
+  if(!old)return defPattern(nb,ns,'basic',nbars);const n=ob*os,r={};for(const v of VK(old))r[v]=[];
+  for(let k=0;k<nbars;k++){const j=k%obars,o1={};for(const v of VK(old))o1[v]=old[v].slice(j*n,j*n+n);const one=resize1(o1,ob,os,nb,ns);
+    for(const v of VK(old))r[v]=r[v].concat(one[v])}
   return r}
 function resize1(old,ob,os,nb,ns){
   const n=nb*ns,r={p:[],s:[],m:[]},anyM=old.m.some(Boolean),fillM=anyM||(os==1&&ns>1);
   for(let i=0;i<n;i++){const b=i%ns==0,bi=Math.floor(i/ns);
     if(b&&bi<ob){const oi=bi*os;r.p.push(!!old.p[oi]);r.s.push(!!old.s[oi]);r.m.push(anyM?!!old.m[oi]:false)}
     else if(b){r.p.push(false);r.s.push(true);r.m.push(false)}
-    else{r.p.push(false);r.s.push(false);r.m.push(fillM)}}
+    else{r.p.push(false);r.s.push(false);r.m.push(fillM)}
+    // extra rows keep the hits that land on a beat
+    for(const v of VK(old))if(v[0]=='x')(r[v]=r[v]||[]).push(b&&bi<ob&&!!old[v][bi*os])}
   return r}
 {const M=MC();if(!M.pat||M.pat.p.length%(M.beats*M.sub))M.pat=defPattern(M.beats,M.sub,'basic')}
 function setMeter(beats,sub){const M=MC();if(beats==M.beats&&sub==M.sub)return;const ob=Math.max(1,Math.round(M.pat.p.length/(M.beats*M.sub)));M.pat=resizePattern(M.pat,M.beats,M.sub,beats,sub,ob,patBars());M.beats=beats;M.sub=sub;save();renderMet()}
 // Each exercise keeps its own pattern choice: Basic, Backbeat, Custom (its own grid) or Clear.
 // Custom starts as beats only; tapping the grid makes the pattern this exercise's Custom.
 function patState(){const ex=exById(T.ex),M=MC();if(ex&&!ex.trainer)return ex.metPat||(ex.metPat={kind:'basic'});return M.patState||(M.patState={kind:'basic'})}
-function syncPat(){const M=MC(),st=patState(),PB=patBars(),n=M.beats*M.sub*PB;
+function syncPat(){const M=MC(),st=patState(),PB=patBars(),n=M.beats*M.sub*PB;PROWS=[];
   if(st.kind=='custom'){const c=st.custom,cb=c&&(c.bars||1);
-    M.pat=c&&c.p&&c.p.length==c.beats*c.sub*cb?(c.beats==M.beats&&c.sub==M.sub&&cb==PB?clone({p:c.p,s:c.s,m:c.m}):resizePattern(c,c.beats,c.sub,M.beats,M.sub,cb,PB)):defPattern(M.beats,M.sub,'beats',PB)}
+    if(c&&c.p&&c.p.length==c.beats*c.sub*cb){PROWS=(c.rows||[]).slice(0,MAXROWS);const v=customView(c,M.sub);M.pat=c.beats==M.beats&&cb==PB?v:resizePattern(v,c.beats,M.sub,M.beats,M.sub,cb,PB)}
+    else M.pat=defPattern(M.beats,M.sub,'beats',PB)}
   else M.pat=defPattern(M.beats,M.sub,st.kind=='backbeat'?'rock':st.kind=='clear'?'clear':'basic',PB);
-  if(M.pat.p.length!=n)M.pat=defPattern(M.beats,M.sub,'basic',PB)}
-function keepCustom(){const M=MC(),st=patState();st.kind='custom';st.custom={beats:M.beats,sub:M.sub,bars:patBars(),p:M.pat.p.slice(),s:M.pat.s.slice(),m:M.pat.m.slice()};save()}
+  if(M.pat.p.length!=n){M.pat=defPattern(M.beats,M.sub,'basic',PB);PROWS=[]}
+  PROWS.forEach((_,k)=>{const a=M.pat['x'+k];if(!a||a.length!=n)M.pat['x'+k]=Array(n).fill(false)});
+  for(const v of VK(M.pat))if(v[0]=='x'&&+v.slice(1)>=PROWS.length)delete M.pat[v]}
+// your edits go into the stored pattern: the squares on screen replace their steps; finer steps you can't see stay
+function keepCustom(){const M=MC(),st=patState(),PB=patBars(),o=st.kind=='custom'&&st.custom,ob=o&&(o.bars||1),n=M.beats*FINE*PB;
+  const c=o&&o.p&&o.beats==M.beats&&ob==PB&&o.p.length==o.beats*o.sub*ob&&FINE%o.sub==0?toFine(o):{beats:M.beats,sub:FINE,bars:PB};
+  c.rows=PROWS.slice();const step=FINE/M.sub;
+  for(const v of VK(M.pat)){if(!c[v]||c[v].length!=n)c[v]=Array(n).fill(false);M.pat[v].forEach((on,i)=>{c[v][Math.floor(i/M.sub)*FINE+(i%M.sub)*step]=!!on})}
+  for(const v of VK(c))if(v[0]=='x'&&+v.slice(1)>=PROWS.length)delete c[v];
+  st.kind='custom';st.custom=c;save()}
+// is there a stored hit between this square and the next (a finer division than the one on screen)?
+function finerHits(v,i){const M=MC(),st=patState(),c=st.kind=='custom'&&st.custom;if(!c||c.sub!=FINE||c.beats!=M.beats||(c.bars||1)!=patBars()||!c[v])return false;
+  const step=FINE/M.sub,t=Math.floor(i/M.sub)*FINE+(i%M.sub)*step;for(let j=t+1;j<t+step;j++)if(c[v][j])return true;return false}
+function addRow(id){const M=MC();if(PROWS.length>=MAXROWS)return;if(patState().kind!='custom')keepCustom();
+  const k=PROWS.length;PROWS.push(id);M.pat['x'+k]=Array(M.pat.p.length).fill(false);keepCustom();renderMet();engSyncSamples();if(!useEng())loadSamples()}
+async function removeRow(k){const M=MC(),a=M.pat['x'+k];
+  if(a&&a.some(Boolean)&&!await ask('Remove the '+sndName(PROWS[k])+' row?','Its hits in this exercise’s pattern go with it.',{ok:'Remove'}))return;
+  const st=patState();if(st.custom){const c=st.custom,rows=(c.rows||[]).slice();rows.splice(k,1);
+    for(let j=k;j<MAXROWS;j++){if(c['x'+(j+1)])c['x'+j]=c['x'+(j+1)];else delete c['x'+j]}c.rows=rows;save()}
+  renderMet()}
 function subFromText(t){t=(t||'').toLowerCase();if(!t.trim())return 0;const tri=/trip/.test(t);
   if(/32/.test(t))return tri?12:8;if(/16/.test(t))return tri?6:4;if(/\b8|eighth/.test(t))return tri?3:2;if(/quarter|\b4/.test(t))return tri?3:1;return 0}
 const MET={on:false,step:0,next:0,w:null,iv:null,q:[],taps:[],lit:[],eng:false,out:[],sent:{},tabOut:[],tabProg:null};
@@ -1812,8 +1862,14 @@ function setHearTab(ex,on){ex.tabSound=on;save();
   if(ex.id==T.ex&&!usesMet(ex)){if(MET.on&&!metClock(ex))metHalt();else if(!MET.on&&metClock(ex)&&running())metStart()}   // Metronome off: the clock runs only for the tab
   render();renderMetBtn();if(TABWIN.open)tabSend({type:'sound',on:hearTab(ex),can:tabOn(ex)&&STUDIO_APP,vol:+(MC().tabVol??.8)})}
 // Studio gets its own copy of your samples (from this page's sample store) to play them itself
-function engSendSample(v,name,buf){MET.sent[v]=name;studioSend({action:'metSample',v,data:buf?b64FromBytes(new Uint8Array(buf)):''})}
+function engSendSample(v,name,buf){MET.sent[v]=name;studioSend({action:'metSample',v,slot:sndSlot(v),data:buf?b64FromBytes(new Uint8Array(buf)):''})}
+// the bytes of an extra sound: a built-in drum (a file next to this page) or one of your sounds (the sample store)
+function sndBytes(id){return USLOTS.includes(id)?IDB.get(id):fetch('vendor/drums/'+id+'.wav').then(r=>r.ok?r.arrayBuffer():null)}
 function engSyncSamples(){if(!STUDIO_APP)return;const M=MC();
+  const ext=new Set([...PROWS,...Object.keys(M.extra||{})]);
+  for(const id of USLOTS)if(!ext.has(id)&&MET.sent[id])engSendSample(id,null,null);   // a sound you removed
+  for(const id of ext){const want=USLOTS.includes(id)?((M.extra||{})[id]||{}).file||null:id;if(!want||MET.sent[id]===want)continue;
+    MET.sent[id]=want;sndBytes(id).then(buf=>{if(buf&&MET.sent[id]===want)engSendSample(id,want,buf)}).catch(()=>{})}
   for(const v of['p','s','m']){const want=(M.samples||{})[v]||null;if(MET.sent[v]===want)continue;
     if(!want){engSendSample(v,null,null);continue}
     MET.sent[v]=want;IDB.get(v).then(buf=>{if(buf&&MET.sent[v]===want)engSendSample(v,want,buf)}).catch(()=>{})}}
@@ -1827,6 +1883,7 @@ function readyClick(t,accent){const M=MC();if(useEng()){engHit(t,accent?6:7,acce
   const o=a.createOscillator();o.type='sine';o.frequency.value=accent?2000:1500;env(a,o,t,1,.035).connect(g);o.start(t);o.stop(t+.05)}
 function voice(v,t){
   if(!usesMet(exById(T.ex)))return;const M=MC();
+  if(v[0]=='x'){const id=PROWS[+v.slice(1)];if(id)xvoice(id,t);return}
   if(useEng()){const b=ENGSND[M.kit=='click'?'click':'drums'][v];engHit(t,M.samples&&M.samples[v]?ENGUSER[v]:b,b,(M.vol[v]??1)*(+M.master));return}
   const a=actx;if(!a)return;const g=a.createGain();g.gain.value=(M.vol[v]??1)*(+M.master);g.connect(a.destination);
   if(SAMP[v]){const s=a.createBufferSource();s.buffer=SAMP[v];s.connect(g);s.start(t);return}
@@ -1836,6 +1893,9 @@ function voice(v,t){
   if(v=='s'){f.frequency.value=1200;env(a,f,t,.7,.18).connect(g);const o=a.createOscillator();o.type='triangle';o.frequency.value=190;env(a,o,t,.4,.1).connect(g);o.start(t);o.stop(t+.12);n.start(t);n.stop(t+.2)}
   else{f.frequency.value=7000;env(a,f,t,.35,.045).connect(g);n.start(t);n.stop(t+.06)}
 }
+function xvoice(id,t){const M=MC(),g=(M.vol[id]??(USLOTS.includes(id)?1:.8))*(+M.master);
+  if(useEng()){engHit(t,8+sndSlot(id),255,g);return}   // 255: if it isn't loaded yet, nothing plays (not a stand-in)
+  const a=actx;if(!a||!SAMP[id])return;const s=a.createBufferSource(),gn=a.createGain();gn.gain.value=g;s.buffer=SAMP[id];s.connect(gn);gn.connect(a.destination);s.start(t)}
 function metPump(){
   if(!MET.on||(!MET.eng&&!actx))return;const M=MC(),now=mNow(),ahead=MET.eng?.25:.12;
   if(MET.next<now-.2)MET.next=now+.05;
@@ -1846,7 +1906,7 @@ function metPump(){
     const B=MET.bar,sub=B?B.sub:M.sub,n=(B?B.beats:M.beats)*sub,i=MET.step%n,o=B?B.off:MET.pbar*n,P=B?B.pat:M.pat,pi=B?i:o+i;const dur=60/(metTempo()*(B?B.mult:1))/sub;
     const gr=(CURVE.on||CURVE.hold)&&CURVE.counting;
     if(gr||CURVE.on&&CURVE.first){if(gr&&i%sub==0)readyClick(MET.next,i==0)}
-    else for(const v of['p','s','m'])if(P[v][pi])voice(v,MET.next);
+    else for(const v of VK(P))if(P[v][pi])voice(v,MET.next);
     MET.q.push({i,gi:o==null?null:o+i,t:MET.next,g:gr,tb:B&&!gr?B.bar:-1,f:i/n,sub,B:!!B,bpm:metTempo()*(B?B.tr:1)});MET.next+=dur;MET.step=(i+1)%n}
   if(MET.eng)engFlush()}
 function metDraw(){
@@ -2029,13 +2089,18 @@ function renderMet(){
   syncPat();$$('#metCard [data-pre]').forEach(b=>b.classList.toggle('on',b.dataset.pre==patState().kind));
   $('#metDots').innerHTML=Array.from({length:M.beats},(_,b)=>'<i class="'+(M.pat.p[b*M.sub]?'pb':'')+'">'+(b+1)+'</i>').join('');
   const lab=['1','e','&','a'],tl=['1','trip','let'];
-  const PB=patBars();let h='';for(let gb=0;gb<M.beats*PB;gb++){const b=gb%M.beats;
-    if(PB>1&&b==0)h+='<div class="mbar">Bar '+(gb/M.beats+1)+' of '+PB+'</div>';
-    h+='<div class="mbeat" style="--n:'+M.sub+'">';
+  const PB=patBars(),R=VK(M.pat);let h='';for(let gb=0;gb<M.beats*PB;gb++){const b=gb%M.beats;
+    if(b==0)h+='<div class="mbarbox">'+(PB>1?'<div class="mbar">Bar '+(gb/M.beats+1)+' of '+PB+'</div>':'')+'<div class="mbeats">';
+    h+='<div class="mbeat" style="--n:'+M.sub+';--r:'+R.length+'">';
     for(let k=0;k<M.sub;k++){const t=k==0?b+1:M.sub==4?lab[k]:M.sub==3?tl[k]:M.sub==2?'&':M.sub==8&&k%2==0?lab[k/2]:M.sub==6&&k%2==0?tl[k/2]:M.sub==12&&k%4==0?tl[k/4]:'';h+='<span class="mh">'+t+'</span>'}
-    for(const v of['p','s','m'])for(let k=0;k<M.sub;k++){const i=gb*M.sub+k;h+='<button class="mc '+v+(M.pat[v][i]?' on':'')+'" data-v="'+v+'" data-i="'+i+'" aria-label="'+v+' step '+(i+1)+'"></button>'}
-    h+='</div>'}
+    for(const v of R)for(let k=0;k<M.sub;k++){const i=gb*M.sub+k,fh=finerHits(v,i);h+='<button class="mc '+(v[0]=='x'?'s':v)+(M.pat[v][i]?' on':'')+(fh?' fine':'')+'" data-v="'+v+'" data-i="'+i+'" aria-label="'+v+' step '+(i+1)+'"'+(fh?' title="More hits are stored here at a finer division: choose it to see and play them"':'')+'></button>'}
+    h+='</div>';if(b==M.beats-1)h+='</div></div>'}
   $('#metGrid').innerHTML=h;gridLabels();
+  const st=patState();$('#patSum').textContent=({basic:'Basic',backbeat:'Backbeat',custom:'Custom',clear:'Clear'}[st.kind]||'')+(PB>1?' · '+PB+' bars':'')+(PROWS.length?' · '+(3+PROWS.length)+' rows':'');
+  const ar=$('#metAddRow'),U=Object.entries(M.extra||{});ar.disabled=PROWS.length>=MAXROWS;
+  ar.innerHTML='<option value="">'+(PROWS.length>=MAXROWS?'5 extra rows (most)':'+ Row')+'</option><optgroup label="Built-in drums">'+DRUMS.map(([id,n])=>'<option value="'+id+'">'+n+'</option>').join('')+'</optgroup>'+
+    '<optgroup label="Your sounds">'+U.map(([id,u])=>'<option value="'+id+'">'+esc(u.name)+'</option>').join('')+(U.length<USLOTS.length?'<option value="new">Add your own sound…</option>':'')+'</optgroup>';
+  engSyncSamples();
   // keyboard (Enter/Space) still toggles one cell; mouse/touch use the drag painter below
   $$('#metGrid .mc').forEach(c=>c.onclick=e=>{if(e.detail!==0)return;const v=c.dataset.v,i=+c.dataset.i;M.pat[v][i]=!M.pat[v][i];c.classList.toggle('on',M.pat[v][i]);keepCustom();renderMet()});
   $('#metKit').value=M.kit;$('#metMaster').value=M.master;$('#tabVolRow').hidden=!STUDIO_APP;$('#tabVol').value=M.tabVol??.8;
@@ -2054,6 +2119,26 @@ function renderMet(){
   $$('#metVoices .vup').forEach(b=>b.onclick=()=>{const v=b.dataset.v;upVoice=v;
     pickFile('sample-'+v,'Choose a sound for '+VOICES.find(x=>x[0]==v)[1].toLowerCase()+' beats','*.wav;*.aif;*.aiff;*.mp3;*.m4a;*.ogg;*.flac',20*1024*1024,$('#metFile'),f=>useSample(f,v))});
   $$('#metVoices .vdel').forEach(b=>b.onclick=async()=>{const v=b.dataset.v;try{await IDB.del(v)}catch(e){}delete SAMP[v];delete M.samples[v];save();engSyncSamples();renderMet()});
+  const ex=[...Object.keys(M.extra||{}).filter(id=>USLOTS.includes(id)),...PROWS.filter(id=>!USLOTS.includes(id))].filter((id,i,a)=>a.indexOf(id)==i);
+  $('#metExtra').innerHTML='<div class="vrow" style="grid-template-columns:1fr auto"><span class="vname"><b>More sounds</b><small>For extra rows (+ Row under the pattern). Built-in drums show here while this exercise uses them.</small></span>'+
+    (Object.keys(M.extra||{}).length<USLOTS.length?'<button class="xadd">Add your own sound\u2026</button>':'')+'</div>'+
+    ex.map(id=>{const own=USLOTS.includes(id),u=own&&M.extra[id];
+      return'<div class="vrow"><span class="vname">'+(own?'<input class="vlab xname" data-id="'+id+'" value="'+esc(u.name)+'" maxlength="20" title="Rename this sound" aria-label="Name of this sound">':'<b>'+esc(sndName(id))+'</b>')+
+      '<small>'+(own?'Your sample: '+esc(u.file):'Built-in drum (MuseScore General)')+'</small></span>'+
+      '<input type="range" min="0" max="1" step="0.05" value="'+(M.vol[id]??(own?1:.8))+'" data-id="'+id+'" class="xvol" aria-label="'+esc(sndName(id))+' volume">'+
+      '<button data-id="'+id+'" class="xtest" title="Play this sound">\u25b6</button>'+
+      (own?'<button data-id="'+id+'" class="xrep">Replace\u2026</button><button data-id="'+id+'" class="xrem" title="Remove this sound (rows that use it go quiet)">Remove</button>':'')+'</div>'}).join('');
+  $$('#metExtra .xvol').forEach(r=>r.oninput=()=>{M.vol[r.dataset.id]=+r.value;save()});
+  $$('#metExtra .xtest').forEach(b=>b.onclick=async()=>{const a=audio(),id=b.dataset.id;
+    if(useEng()){engSyncSamples();setTimeout(()=>{xvoice(id,engNow()+.08);engFlush()},MET.sent[id]?0:400);return}
+    await loadSamples();xvoice(id,a.currentTime+.02)});
+  $$('#metExtra .xrep').forEach(b=>b.onclick=()=>addSound(false,b.dataset.id));
+  $$('#metExtra .xadd').forEach(b=>b.onclick=()=>addSound(false));
+  $$('#metExtra .xname').forEach(t=>{t.oninput=()=>{const n=t.value.trim();if(n){M.extra[t.dataset.id].name=n;save();gridLabels()}};t.onchange=()=>{t.value=M.extra[t.dataset.id].name;renderMet()};t.onkeydown=e=>{if(e.key=='Enter')t.blur()}});
+  $$('#metExtra .xrem').forEach(b=>b.onclick=async()=>{const id=b.dataset.id;
+    if(!await ask('Remove '+sndName(id)+'?','Rows that use it, in any exercise, go quiet until you add a sound again.',{ok:'Remove'}))return;
+    try{await IDB.del(id)}catch(e){}delete SAMP[id];delete M.extra[id];save();engSyncSamples();renderMet()});
+  $('#patSec').open=!M.patHide;
   renderMetTempo();renderMetBtn();
 }
 // beats and division belong to the exercise (Edit exercise shows the same settings)
@@ -2066,6 +2151,9 @@ $$('#metCard [data-pre]').forEach(b=>b.onclick=()=>{patState().kind=b.dataset.pr
 let GD=null;
 function gridPaint(c){const M=MC(),v=c.dataset.v,i=+c.dataset.i,k=v+i;if(GD.done.has(k))return;GD.done.add(k);
   M.pat[v][i]=GD.on;c.classList.toggle('on',GD.on);if(v=='p'&&i%M.sub==0)GD.dots=true}
+$('#metGrid').addEventListener('click',e=>{const x=e.target.closest('.xdel');if(x)removeRow(+x.dataset.k)});
+$('#metAddRow').onchange=e=>{const id=e.target.value;e.target.value='';if(!id)return;if(id=='new')addSound(true);else addRow(id)};
+$('#patSec').ontoggle=e=>{const M=MC(),hide=!e.target.open;if(!!M.patHide!==hide){M.patHide=hide;save()}};
 $('#metGrid').addEventListener('pointerdown',e=>{const c=e.target.closest('.mc');if(!c||e.button>0)return;e.preventDefault();
   const M=MC();GD={on:!M.pat[c.dataset.v][+c.dataset.i],done:new Set(),dots:false};gridPaint(c)});
 addEventListener('pointermove',e=>{if(!GD)return;const el=document.elementFromPoint(e.clientX,e.clientY),c=el&&el.closest('#metGrid .mc');if(c)gridPaint(c)});
@@ -2130,10 +2218,23 @@ const IDB={db:null,open(){return new Promise((res,rej)=>{if(this.db)return res(t
   get(k){return this.tx('readonly',s=>s.get(k))},put(k,v){return this.tx('readwrite',s=>s.put(v,k))},del(k){return this.tx('readwrite',s=>s.delete(k))}};
 let upVoice=null,samplesLoading=null;
 function loadSamples(){if(samplesLoading)return samplesLoading;const M=MC(),a=actx;if(!a)return Promise.resolve();
-  samplesLoading=Promise.all(Object.keys(M.samples||{}).filter(v=>!SAMP[v]).map(async v=>{try{const buf=await IDB.get(v);if(buf)SAMP[v]=await a.decodeAudioData(buf.slice(0))}catch(e){}})).finally(()=>{samplesLoading=null});
+  samplesLoading=Promise.all([...Object.keys(M.samples||{}).filter(v=>!SAMP[v]).map(async v=>{try{const buf=await IDB.get(v);if(buf)SAMP[v]=await a.decodeAudioData(buf.slice(0))}catch(e){}}),
+    ...[...new Set([...PROWS,...Object.keys(M.extra||{})])].filter(id=>!SAMP[id]).map(async id=>{try{const buf=await sndBytes(id);if(buf)SAMP[id]=await a.decodeAudioData(buf.slice(0))}catch(e){}})]).finally(()=>{samplesLoading=null});
   return samplesLoading}
 $('#metFile').onchange=e=>{const f=e.target.files[0],v=upVoice;e.target.value='';if(f&&v)useSample(f,v)};
+// your own sound for extra rows: the first free slot (or `slot` to replace one); `row`: add a row with it
+function addSound(row,slot){const M=MC();slot=slot||USLOTS.find(id=>!(M.extra||{})[id]);if(!slot){tell('You have 5 sounds already. Remove one under Sounds & options first.');return}
+  upVoice=slot;upRow=!!row;pickFile('sample-'+slot,'Choose a sound','*.wav;*.aif;*.aiff;*.mp3;*.m4a;*.ogg;*.flac',20*1024*1024,$('#metFile'),f=>useSample(f,slot))}
+let upRow=false;
 async function useSample(f,v){
+  if(USLOTS.includes(v)){const row=upRow;upRow=false;
+    try{const buf=await f.arrayBuffer();const a=audio();const dec=await a.decodeAudioData(buf.slice(0));
+      if(dec.duration>5){toast('That sample is '+dec.duration.toFixed(1)+' s long \u2014 use something under 5 s');return}
+      await IDB.put(v,buf);SAMP[v]=dec;const M=MC();M.extra=M.extra||{};const old=M.extra[v];
+      M.extra[v]={name:old?old.name:f.name.replace(/\.[^.]+$/,'').slice(0,20)||'My sound',file:f.name};save();
+      if(STUDIO_APP)engSendSample(v,f.name,buf);if(row)addRow(v);else renderMet();toast('Using '+f.name)}
+    catch(x){tell('Couldn\u2019t use that file as a sound. Try a WAV, AIFF or MP3 file.')}
+    return}
   try{const buf=await f.arrayBuffer();const a=audio();const dec=await a.decodeAudioData(buf.slice(0));
     if(dec.duration>5){toast('That sample is '+dec.duration.toFixed(1)+' s long — use something under 5 s');return}
     await IDB.put(v,buf);SAMP[v]=dec;MC().samples[v]=f.name;save();renderMet();

@@ -1005,12 +1005,15 @@ private:
                     engine.tabSynth.schedule ((double) (*a)[0], (int) (*a)[1], (int) (*a)[2], (int) (*a)[3], (float) (double) (*a)[4]);
     }
 
-    // Your own sample for a metronome voice ("p", "s" or "m"), as base64 file bytes; empty removes it.
+    // A metronome sample as base64 file bytes (empty removes it), for slot "slot" (0-31: the page numbers them;
+    // 0-2 are the main rows "p", "s", "m"). "v" names it in error messages back to the page.
     void setMetronomeSample (const juce::var& msg)
     {
         const auto v = msg.getProperty ("v", {}).toString();
-        const int voice = juce::StringArray { "p", "s", "m" }.indexOf (v);
-        if (voice < 0)
+        int voice = juce::StringArray { "p", "s", "m" }.indexOf (v);
+        if (msg.hasProperty ("slot"))
+            voice = (int) msg.getProperty ("slot", -1);
+        if (! juce::isPositiveAndBelow (voice, Metronome::numUser))
             return;
         juce::MemoryOutputStream bytes;
         const auto data = msg.getProperty ("data", {}).toString();
