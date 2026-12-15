@@ -415,7 +415,7 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
         <button class="chip" data-pre="backbeat" title="Primary on 1 and 3, secondary on 2 and 4 (the backbeat), minor on every division">Backbeat</button>
         <button class="chip" data-pre="custom" title="This exercise’s own pattern">Custom</button>
         <button class="chip" data-pre="clear">Clear</button>
-        <select id="metAddRow" class="addrow" title="Add a row with another sound to this exercise’s pattern (up to 5): a built-in drum or your own sample" aria-label="Add a row"></select>
+        <button id="metAddRow" class="chip" title="Add a row to this exercise’s pattern (up to 5). Then click its name to choose its sound: a built-in drum or your own">+ Row</button>
       </div>
       <p class="sub" style="margin:8px 0 0">Tap the squares to turn sounds on and off; your changes become this exercise’s Custom pattern.</p>
       </details>
@@ -2133,7 +2133,7 @@ function renderMet(){
   $('#metGrid').innerHTML=h;gridLabels();
   const st=patState();$('#patSum').textContent=({basic:'Basic',backbeat:'Backbeat',custom:'Custom',clear:'Clear'}[st.kind]||'')+(PB>1?' · '+PB+' bars':'')+(PROWS.length?' · '+(3+PROWS.length)+' rows':'');
   const ar=$('#metAddRow'),U=Object.entries(M.extra||{});ar.disabled=PROWS.length>=MAXROWS;ar.hidden=M.kit=='click';
-  ar.innerHTML='<option value="">'+(PROWS.length>=MAXROWS?'5 extra rows (most)':'+ Row')+'</option>'+sndOptions('');
+  ar.textContent=PROWS.length>=MAXROWS?'5 extra rows (most)':'+ Row';
   engSyncSamples();
   // keyboard (Enter/Space) still toggles one cell; mouse/touch use the drag painter below
   $$('#metGrid .mc').forEach(c=>c.onclick=e=>{if(e.detail!==0)return;const v=c.dataset.v,i=+c.dataset.i;M.pat[v][i]=!M.pat[v][i];c.classList.toggle('on',M.pat[v][i]);keepCustom();renderMet()});
@@ -2191,7 +2191,8 @@ $('#metGrid').addEventListener('change',e=>{const ms=e.target.closest('.msnd');
   const x=e.target.closest('.xsnd');if(!x)return;const k=+x.dataset.k,id=x.value;
   if(id=='new'){x.value=PROWS[k];addSound(k)}else setRowSound(k,id)});
 $('#metGrid').addEventListener('pointerdown',e=>{if(e.target.closest('.mlab'))e.stopPropagation()},true);
-$('#metAddRow').onchange=e=>{const id=e.target.value;e.target.value='';if(!id)return;if(id=='new')addSound(true);else addRow(id)};
+// + Row: a new row with a sound the pattern isn't using yet; its name is the menu to change it
+$('#metAddRow').onclick=()=>{const pick=['crash','ride','hhopen','bell','splash','china','ride2','crash2'].find(id=>!PROWS.includes(id))||'crash';addRow(pick)};
 $('#patSec').ontoggle=e=>{const M=MC(),hide=!e.target.open;if(!!M.patHide!==hide){M.patHide=hide;save()}};
 $('#metGrid').addEventListener('pointerdown',e=>{const c=e.target.closest('.mc');if(!c||e.button>0)return;e.preventDefault();
   const M=MC();GD={on:!M.pat[c.dataset.v][+c.dataset.i],done:new Set(),dots:false};gridPaint(c)});
