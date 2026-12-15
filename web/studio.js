@@ -8,7 +8,7 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.4', 'Dec 14, 2026', [
-    'Metronome: a sound folder. Pick \u201cChoose sound folder\u2026\u201d in any row\u2019s sound list once, and every sound file in that folder (grouped by subfolder) is in every sound list. No more browsing to each file.',
+    'Metronome: a sound folder. Pick \u201cChoose a sound folder\u2026\u201d in any row\u2019s sound list once, and every sound file in that folder (grouped by subfolder) is in every sound list. No more browsing to each file.',
     'Metronome: your own hi-hat sounds cut each other off like the built-in ones. Sounds with \u201chat\u201d or \u201cHH\u201d in the name are ticked as Hi-hat automatically; change it under Sounds & options.',
     'Sharing: exercises that use your own or folder sounds include those sounds (up to 2 MB each), and they\u2019re added to the other person\u2019s sounds. A bigger sound keeps its name, so the row shows \u201cName (missing)\u201d and they can pick a replacement.',
     'Sharing: a shared file is named \u201c(exercise)\u201d or \u201c(exercises)\u201d; only Save as routine names it \u201c(routine)\u201d.',
