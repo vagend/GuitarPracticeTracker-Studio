@@ -395,7 +395,7 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
         <label class="row sub" style="gap:6px" title="How finely each beat is split: one grid square per quarter note, 8th, 16th or 32nd">Division <select id="metSub"></select></label>
         <label class="chk" title="Splits each beat into 3 (8th triplets), 6 (16th triplets) or 12 (32nd triplets) instead"><input type="checkbox" id="metTrip"> Triplets</label>
       </div>
-      <div class="row" style="gap:12px;align-items:center"><div class="beatdots" id="metDots" title="The beats of the bar; the lit one is playing now"></div><span class="grtag">Count-in</span></div>
+      <div class="row" style="gap:12px;align-items:center"><div class="beatdots" id="metDots" title="The beats of the bar; the lit one is playing now"></div><span class="grtag" style="font-weight:700">Count-in</span></div>
       <div class="mwrap">
         <div class="mlab"><span>&nbsp;</span><span>Primary</span><span>Secondary</span><span>Minor</span></div>
         <div class="mgrid" id="metGrid"></div>
@@ -1840,7 +1840,11 @@ function metPump(){
 function metDraw(){
   if(!MET.on)return;const now=MET.eng?engNow()-ENG.lat:actx.currentTime;let cur=null;
   while(MET.q.length&&MET.q[0].t<=now+.005)cur=MET.q.shift();
-  if(cur){lightStep(cur.i,cur);$('#metCard').classList.toggle('gr',!!cur.g);if(cur.tb!=null)tabPos(cur.tb,cur.f);showNowTempo(cur)}
+  if(cur){
+    // a count-in is just clicks: the beat circles and the pattern stay still, and the tag counts the clicks
+    if(cur.g){MET.lit.forEach(e=>e.classList.remove('now'));MET.lit=[];if(cur.i%cur.sub==0)setText($('#metCard .grtag'),'Count-in · '+(cur.i/cur.sub+1))}
+    else lightStep(cur.i,cur);
+    $('#metCard').classList.toggle('gr',!!cur.g);if(cur.tb!=null)tabPos(cur.tb,cur.f);showNowTempo(cur)}
   requestAnimationFrame(metDraw)}
 // A tab with tempo changes plays some bars faster or slower than the tempo you set (scaled with it, so the
 // ladder still works). While a bar plays at another tempo, that tempo shows next to it.
