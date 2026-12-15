@@ -76,10 +76,12 @@ h1{font:600 20px/1.2 Georgia,serif;margin:0}
 .addrow{font-size:13px;padding:4px 8px;max-width:160px}
 .mk-sec{margin:12px 0 2px;font-weight:700}.mk-sec small{display:block;font-weight:400;color:var(--mut);font-size:12px}
 .mx-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,200px) auto;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:14px}
+.mx-r[hidden]{display:none}.mx-out{border-top:2px solid var(--line)}.mx-r>i{width:41px}
 .mx-r>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mx-r small{color:var(--mut);margin-left:6px;font-size:12px}
-.pk{position:fixed;z-index:60;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #000a;width:min(330px,calc(100vw - 16px));font-size:14px}
+.pk{position:fixed;z-index:60;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #000a;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,calc(100vw - 24px));height:min(820px,calc(100vh - 40px));font-size:14px;overscroll-behavior:contain}
+.pkbg{position:fixed;inset:0;z-index:59;background:#0008}
 .pk .h{padding:10px 12px;border-bottom:1px solid var(--line)}.pk .h input{width:100%;box-sizing:border-box;margin-top:6px}
-.pk .ls{overflow:auto;padding:4px 0;min-height:60px;flex:1}
+.pk .ls{overflow:auto;overscroll-behavior:contain;padding:4px 0 8px;min-height:60px;flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));align-content:start}.pk .ls .g{grid-column:1/-1}.pk .i{min-height:30px}
 .pk .g{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:8px 12px 2px}.pk .g span{text-transform:none}.pk .g.fold{cursor:pointer}.pk .g.fold:hover{color:var(--fg)}
 .pk .i{display:flex;align-items:center;gap:8px;padding:2px 8px 2px 12px;cursor:pointer}.pk .i>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pk .i small{color:var(--mut)}
 .pk .i:hover{background:var(--soft)}.pk .i.sel{background:color-mix(in srgb,var(--acc) 25%,transparent)}.pk .i.sel>span:after{content:"  \2713";color:var(--acc)}
@@ -436,8 +438,8 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
         <summary>Sounds &amp; options</summary>
         <div style="margin-top:10px">
           <div id="metVoices"></div>
-          <label class="row sub" style="gap:8px;margin-top:6px">Master volume <input type="range" id="metMaster" min="0" max="1" step="0.05" style="flex:1"></label>
-          <label class="row sub" id="tabVolRow" style="gap:8px;margin-top:6px" hidden>Tab volume <input type="range" id="tabVol" min="0" max="1.5" step="0.05" style="flex:1"></label>
+          <label class="mx-r mx-out"><span><b>Master</b><small>all metronome sounds</small></span><input type="range" id="metMaster" min="0" max="1" step="0.05"><i></i></label>
+          <label class="mx-r" id="tabVolRow" hidden><span><b>Tab playback</b></span><input type="range" id="tabVol" min="0" max="1.5" step="0.05"><i></i></label>
           <div id="metExtra"></div>
           <input type="file" id="metFile" accept="audio/*,.wav,.aif,.aiff,.mp3,.m4a,.ogg,.flac" hidden>
           <details id="cvSec" style="margin-top:12px">
@@ -2256,15 +2258,14 @@ function renderMet(){
   renderMetTempo();renderMetBtn();
 }
 // ---- the sound picker: click a row's name. Find, ▶ to hear, click a name to use it ----
-function closePicker(){const p=$('#sndPick');if(p)p.remove();document.removeEventListener('pointerdown',pickOut,true)}
+function closePicker(){const p=$('#sndPick');if(p)p.remove();const bg=$('#sndPickBg');if(bg)bg.remove();document.documentElement.style.overflow='';document.removeEventListener('pointerdown',pickOut,true)}
 function pickOut(e){const p=$('#sndPick');if(p&&!p.contains(e.target)&&!e.target.closest('.xsnd'))closePicker()}
 function openPicker(k,btn){closePicker();const M=MC(),P=document.createElement('div');P.id='sndPick';P.className='pk';P.setAttribute('role','dialog');
   P.innerHTML='<div class="h"><b>Sound for row '+(k+1)+'</b><input type="search" placeholder="Find a sound (hat, ride…)" aria-label="Find a sound"></div><div class="ls"></div>'+
     '<div class="ft"><button class="pkadd">Add your own sound…</button><button class="pkfold">Add a sound folder…</button></div>';
-  document.body.appendChild(P);
-  const r=btn.getBoundingClientRect(),room=innerHeight-r.bottom-12,up=room<300&&r.top>room;
-  P.style.left=Math.max(8,Math.min(innerWidth-P.offsetWidth-8,r.left))+'px';
-  if(up){P.style.bottom=(innerHeight-r.top+4)+'px';P.style.maxHeight=Math.min(520,r.top-12)+'px'}else{P.style.top=(r.bottom+4)+'px';P.style.maxHeight=Math.min(520,room)+'px'}
+  const BG=document.createElement('div');BG.id='sndPickBg';BG.className='pkbg';document.body.appendChild(BG);document.body.appendChild(P);
+  document.documentElement.style.overflow='hidden';   // the page behind stays put while you scroll the list
+  const stopWheel=e=>{const l=e.target.closest&&e.target.closest('#sndPick .ls');if(!l||(e.deltaY>0&&l.scrollTop+l.clientHeight>=l.scrollHeight-1)||(e.deltaY<0&&l.scrollTop<=0))e.preventDefault()};P.addEventListener('wheel',stopWheel,{passive:false});BG.addEventListener('wheel',stopWheel,{passive:false});
   const cur=PROWS[k],open=new Set(),q=P.querySelector('input'),ls=P.querySelector('.ls');
   const item=id=>'<div class="i'+(id==cur?' sel':'')+'" data-id="'+esc(id)+'"><span>'+esc(sndName(id))+(chokeOf(id)?' <small>hi-hat</small>':'')+'</span><button class="pv" data-id="'+esc(id)+'" title="Hear it" aria-label="Hear '+esc(sndName(id))+'">▶</button></div>';
   const draw=()=>{const f=q.value.trim().toLowerCase(),hit=id=>!f||sndName(id).toLowerCase().includes(f)||(id.startsWith('f:')&&fparse(id).rel.toLowerCase().includes(f));
