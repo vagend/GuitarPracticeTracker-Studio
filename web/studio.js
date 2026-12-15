@@ -8,17 +8,19 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.4', 'Dec 14, 2026', [
-    'Metronome: a sound folder. Pick \u201cChoose a sound folder\u2026\u201d in any row\u2019s sound list once, and every sound file in that folder (grouped by subfolder) is in every sound list. No more browsing to each file.',
+    'Metronome: rows are now any sound you like, 1 to 8 rows per exercise. There\u2019s no Drum kit or Classic click choice any more: clicks, the built-in kick, snare and hi-hat, the MuseScore drums, your sound folders and your own sounds are all in every row\u2019s list. Add a row with + Row, remove it with \u2715.',
+    'Metronome: click a row\u2019s name to pick its sound. The picker has a Find box, \u25b6 to listen before you choose, your recently used sounds first, and Add your own sound\u2026 and Add a sound folder\u2026 at the bottom.',
+    'Metronome: Start from Click, Basic drums or Backbeat fills in the rows for you. Use as my default makes new exercises start with this pattern, and Copy from another exercise\u2026 copies one you already made.',
+    'Metronome: Sounds & options starts with the mix: a volume and \u25b6 for each sound this exercise plays. Below that are your sound folders (now several), the hi-hat setting and your own sounds, with no limit on how many.',
+    'Metronome: your existing exercises convert automatically. Classic click exercises get click rows; drum kit exercises get kick, snare and hi-hat rows with the same hits, plus any rows you added.',
+    'Metronome: sound folders. Pick \u201cAdd a sound folder\u2026\u201d in any row\u2019s sound picker once, and every sound file in that folder (grouped by subfolder) is in every sound list. No more browsing to each file.',
     'Metronome: your own hi-hat sounds cut each other off like the built-in ones. When you add a sound, Studio asks once whether it\u2019s a hi-hat (not when its name says \u201chat\u201d or \u201cHH\u201d). Change it later with the Hi-hat line under Sounds & options.',
     'Sharing: exercises that use your own or folder sounds include those sounds (up to 2 MB each), and they\u2019re added to the other person\u2019s sounds. A bigger sound keeps its name, so the row shows \u201cName (missing)\u201d and they can pick a replacement.',
     'Sharing: a shared file is named \u201c(exercise)\u201d or \u201c(exercises)\u201d; only Save as routine names it \u201c(routine)\u201d.',
-    'Metronome: up to 5 extra rows per exercise (the + Row button under the pattern; click a row\u2019s name to choose its sound): built-in drums from MuseScore General (crash, ride, ride bell, open and pedal hi-hat, splash, china, toms, clap, tambourine, cowbell and more) or your own sounds (up to 5, under Sounds & options). Click a row\u2019s name to change its sound (its hits stay); remove a row with its \u2715. Other exercises don\u2019t show them.',
     'Metronome: Division is what you see and what plays. A Custom pattern keeps finer hits when you switch to a coarser division (\u2022\u2022 marks them) and plays them again when you switch back. Drag out a rhythm at quarter notes, then add triplets.',
-    'Metronome: with the drum kit, Primary, Secondary and Minor can each play any sound: its built-in one, a MuseScore drum or one of your sounds. Click any row\u2019s name in the pattern to pick its sound. Samples you had on those rows are kept as your sounds. Classic click plays clicks only: extra rows are hidden until you switch back to the drum kit.',
     'Metronome: the hi-hats are one instrument: a new hi-hat hit (closed, pedal, open, or the Minor row\u2019s built-in hi-hat) cuts off an open hi-hat that\u2019s still ringing.',
     'Metronome: bars of the pattern sit side by side when there\u2019s room, and the pattern can be folded away (click Pattern).',
     'Metronome pattern: the row names line up with the squares again, and every line of squares has its own (with several bars, or when they wrap).',
-    'Metronome: rename the Primary, Secondary and Minor rows under Sounds & options (click the name). Clear it to go back to the built-in name.',
     'Play, Pause and Stop answer every mouse click on the Mac (some clicks used to be ignored).',
     'Metronome: Division goes down to 32nds, with a Triplets checkbox (8th, 16th or 32nd triplets).',
     'Metronome: each exercise keeps its own beats per bar and division. Edit exercise shows the same settings, so there\u2019s one place to change them.',
