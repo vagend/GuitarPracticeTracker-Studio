@@ -1793,7 +1793,15 @@ function engNow(){return ENG.t+(performance.now()-ENG.p)/1000}
 function engReady(){return STUDIO_APP&&ENG.ok&&performance.now()-ENG.seen<1000}
 function useEng(){return MET.on?MET.eng:engReady()}
 function mNow(){return useEng()?engNow():(actx?actx.currentTime:0)}
-function engHit(t,snd,fb,g){MET.out.push([Math.round(t*1e5)/1e5,snd,fb,Math.round(g*1000)/1000])}
+function engHit(t,snd,fb,g,ch){MET.out.push([Math.round(t*1e5)/1e5,snd,fb,Math.round(g*1000)/1000,ch||0])}
+// One instrument, one sound at a time: a new hi-hat hit (open, closed or pedal) cuts off the one still ringing.
+// The Minor row is the hi-hat too while it plays the built-in drum kit.
+const HATS=new Set(['hhclosed','hhpedal','hhopen']);
+const chokeOf=id=>HATS.has(id)||(id=='m'&&MC().kit!='click'&&!(MC().samples||{}).m)?1:0;
+const RINGING={};   // Web Audio (no Studio): the hi-hat still ringing, to cut it off
+function webChoke(id,a,t,src,gn){const c=chokeOf(id);if(!c)return;const r=RINGING[c];
+  if(r&&r.end>t){try{r.g.gain.setValueAtTime(r.g.gain.value,t);r.g.gain.linearRampToValueAtTime(0,t+.015);r.s.stop(t+.02)}catch(e){}}
+  RINGING[c]={s:src,g:gn,end:t+(src.buffer?src.buffer.duration:.1)}}
 function engFlush(){if(MET.out.length){studioSend({action:'metHits',hits:MET.out});MET.out=[]}
   if(MET.tabOut.length){studioSend({action:'tabNotes',ev:MET.tabOut});MET.tabOut=[]}}
 function engClear(){MET.out=[];MET.tabOut=[];MET.tabProg=null;MET.ring={};MET.tabLast=null;if(MET.eng)studioSend({action:'metClear'})}
@@ -1884,18 +1892,18 @@ function readyClick(t,accent){const M=MC();if(useEng()){engHit(t,accent?6:7,acce
 function voice(v,t){
   if(!usesMet(exById(T.ex)))return;const M=MC();
   if(v[0]=='x'){const id=PROWS[+v.slice(1)];if(id)xvoice(id,t);return}
-  if(useEng()){const b=ENGSND[M.kit=='click'?'click':'drums'][v];engHit(t,M.samples&&M.samples[v]?ENGUSER[v]:b,b,(M.vol[v]??1)*(+M.master));return}
+  if(useEng()){const b=ENGSND[M.kit=='click'?'click':'drums'][v];engHit(t,M.samples&&M.samples[v]?ENGUSER[v]:b,b,(M.vol[v]??1)*(+M.master),chokeOf(v));return}
   const a=actx;if(!a)return;const g=a.createGain();g.gain.value=(M.vol[v]??1)*(+M.master);g.connect(a.destination);
   if(SAMP[v]){const s=a.createBufferSource();s.buffer=SAMP[v];s.connect(g);s.start(t);return}
   if(M.kit=='click'){const o=a.createOscillator();o.frequency.value={p:1600,s:1100,m:800}[v];env(a,o,t,v=='m'?.35:.6,v=='m'?.03:.05).connect(g);o.start(t);o.stop(t+.08);return}
   if(v=='p'){const o=a.createOscillator();o.type='sine';o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);env(a,o,t,1,.35).connect(g);o.start(t);o.stop(t+.4);return}
   const n=a.createBufferSource();n.buffer=noise(a);const f=a.createBiquadFilter();f.type='highpass';n.connect(f);
   if(v=='s'){f.frequency.value=1200;env(a,f,t,.7,.18).connect(g);const o=a.createOscillator();o.type='triangle';o.frequency.value=190;env(a,o,t,.4,.1).connect(g);o.start(t);o.stop(t+.12);n.start(t);n.stop(t+.2)}
-  else{f.frequency.value=7000;env(a,f,t,.35,.045).connect(g);n.start(t);n.stop(t+.06)}
+  else{f.frequency.value=7000;env(a,f,t,.35,.045).connect(g);n.start(t);n.stop(t+.06);webChoke('m',a,t,n,g)}
 }
 function xvoice(id,t){const M=MC(),g=(M.vol[id]??(USLOTS.includes(id)?1:.8))*(+M.master);
-  if(useEng()){engHit(t,8+sndSlot(id),255,g);return}   // 255: if it isn't loaded yet, nothing plays (not a stand-in)
-  const a=actx;if(!a||!SAMP[id])return;const s=a.createBufferSource(),gn=a.createGain();gn.gain.value=g;s.buffer=SAMP[id];s.connect(gn);gn.connect(a.destination);s.start(t)}
+  if(useEng()){engHit(t,8+sndSlot(id),255,g,chokeOf(id));return}   // 255: if it isn't loaded yet, nothing plays (not a stand-in)
+  const a=actx;if(!a||!SAMP[id])return;const s=a.createBufferSource(),gn=a.createGain();gn.gain.value=g;s.buffer=SAMP[id];s.connect(gn);gn.connect(a.destination);webChoke(id,a,t,s,gn);s.start(t)}
 function metPump(){
   if(!MET.on||(!MET.eng&&!actx))return;const M=MC(),now=mNow(),ahead=MET.eng?.25:.12;
   if(MET.next<now-.2)MET.next=now+.05;

@@ -37,7 +37,9 @@ public:
 
     // A sound at `time` on the clock. `fallback` plays instead if `sound` is a sample slot
     // and that sample isn't loaded (yet); noFallback: nothing plays then.
-    void schedule (double time, int sound, int fallback, float gain)
+    // `choke`: sounds of one instrument (1: the hi-hat). A new hit fades out the ones still ringing,
+    // so an open hi-hat stops when the closed one is played. 0: rings over everything.
+    void schedule (double time, int sound, int fallback, float gain, int choke = 0)
     {
         if (! juce::isPositiveAndBelow (sound, (int) numSounds))
             return;
@@ -46,7 +48,8 @@ public:
         const auto scope = fifo.write (1);
         if (scope.blockSize1 > 0)
             hits[(size_t) scope.startIndex1] = { time, (juce::uint8) sound, (juce::uint8) fallback,
-                                                 juce::jlimit (0.0f, 2.0f, gain), generation.load() };
+                                                 juce::jlimit (0.0f, 2.0f, gain), generation.load(),
+                                                 (juce::uint8) juce::jlimit (0, 255, choke) };
     }
 
     // Stopped or restarted: forget hits that haven't played yet (sounds already playing ring out).
@@ -151,6 +154,7 @@ private:
         juce::uint8 sound = 0, fallback = 0;
         float gain = 0.0f;
         int generation = 0;
+        juce::uint8 choke = 0;
     };
 
     struct Voice
@@ -159,7 +163,11 @@ private:
         double pos = 0.0;
         float gain = 0.0f;
         int delay = 0;   // samples into this block before it starts
+        int choke = 0;
+        int fade = -1;   // >= 0: fading out (choked), samples left
+        int stopAt = -1; // the sample in this block where the fade starts (a hit later in the block chokes it there)
     };
+    static constexpr int fadeSamples = 700;   // about 15 ms: quick, but without a click
 
     void startVoice (const Hit& h, int offset) noexcept
     {
@@ -172,6 +180,16 @@ private:
             b = &builtIn[(size_t) s];
         }
 
+        // the same instrument still ringing (an open hi-hat): fade it out from where this hit starts
+        if (h.choke != 0)
+            for (auto& v : voices)
+                if (v.buffer != nullptr && v.choke == h.choke && v.fade < 0)
+                {
+                    const int at = juce::jmax (offset, v.delay);
+                    if (v.stopAt < 0 || at < v.stopAt)
+                        v.stopAt = at;
+                }
+
         // a free voice, or the one that has played longest
         Voice* best = &voices[0];
         for (auto& v : voices)
@@ -179,7 +197,7 @@ private:
             if (v.buffer == nullptr) { best = &v; break; }
             if (v.pos > best->pos) best = &v;
         }
-        *best = { b, 0.0, h.gain, offset };
+        *best = { b, 0.0, h.gain, offset, (int) h.choke, -1, -1 };
     }
 
     static void mix (Voice& v, float* const* outputs, int numOutputs, int numSamples, double sampleRate) noexcept
@@ -191,23 +209,26 @@ private:
 
         for (int i = v.delay; i < numSamples; ++i)
         {
+            if (i == v.stopAt) { v.fade = fadeSamples; v.stopAt = -1; }
             const int k = (int) v.pos;
-            if (k >= last)
+            if (k >= last || v.fade == 0)
             {
                 v.buffer = nullptr;
                 return;
             }
             const float frac = (float) (v.pos - k);
+            const float g = v.fade > 0 ? v.gain * (float) v.fade-- / (float) fadeSamples : v.gain;
             for (int ch = 0; ch < numOutputs; ++ch)
             {
                 if (outputs[ch] == nullptr)
                     continue;
                 const float* s = a.getReadPointer (juce::jmin (ch, channels - 1));
-                outputs[ch][i] += v.gain * (s[k] + frac * (s[k + 1] - s[k]));
+                outputs[ch][i] += g * (s[k] + frac * (s[k + 1] - s[k]));
             }
             v.pos += step;
         }
         v.delay = 0;
+        v.stopAt = -1;   // only meant for this block (a choke at its very end starts the fade next block)
     }
 
     //==============================================================================

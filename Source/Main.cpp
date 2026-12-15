@@ -987,13 +987,14 @@ private:
         }
     }
 
-    // The metronome's hits from the page: [time on the engine's clock, sound, fallback sound, gain].
+    // The metronome's hits from the page: [time on the engine's clock, sound, fallback sound, gain, choke group (optional)].
     void scheduleMetronome (const juce::var& hits)
     {
         if (auto* list = hits.getArray())
             for (auto& h : *list)
                 if (auto* a = h.getArray(); a != nullptr && a->size() >= 4)
-                    engine.metronome.schedule ((double) (*a)[0], (int) (*a)[1], (int) (*a)[2], (float) (double) (*a)[3]);
+                    engine.metronome.schedule ((double) (*a)[0], (int) (*a)[1], (int) (*a)[2], (float) (double) (*a)[3],
+                                               a->size() >= 5 ? (int) (*a)[4] : 0);
     }
 
     // The tab's notes for the next bar: [time on the engine's clock, type (0 on, 1 off, 2 program), channel, key, velocity 0..1].
