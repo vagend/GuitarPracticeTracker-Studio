@@ -9,7 +9,7 @@
 window.STUDIO_CHANGES = [
   ['0.9.4', 'Dec 14, 2026', [
     'Metronome: a sound folder. Pick \u201cChoose a sound folder\u2026\u201d in any row\u2019s sound list once, and every sound file in that folder (grouped by subfolder) is in every sound list. No more browsing to each file.',
-    'Metronome: your own hi-hat sounds cut each other off like the built-in ones. Sounds with \u201chat\u201d or \u201cHH\u201d in the name are ticked as Hi-hat automatically; change it under Sounds & options.',
+    'Metronome: your own hi-hat sounds cut each other off like the built-in ones. When you add a sound, Studio asks once whether it\u2019s a hi-hat (not when its name says \u201chat\u201d or \u201cHH\u201d). Change it later with the Hi-hat line under Sounds & options.',
     'Sharing: exercises that use your own or folder sounds include those sounds (up to 2 MB each), and they\u2019re added to the other person\u2019s sounds. A bigger sound keeps its name, so the row shows \u201cName (missing)\u201d and they can pick a replacement.',
     'Sharing: a shared file is named \u201c(exercise)\u201d or \u201c(exercises)\u201d; only Save as routine names it \u201c(routine)\u201d.',
     'Metronome: up to 5 extra rows per exercise (the + Row button under the pattern; click a row\u2019s name to choose its sound): built-in drums from MuseScore General (crash, ride, ride bell, open and pedal hi-hat, splash, china, toms, clap, tambourine, cowbell and more) or your own sounds (up to 5, under Sounds & options). Click a row\u2019s name to change its sound (its hits stay); remove a row with its \u2715. Other exercises don\u2019t show them.',

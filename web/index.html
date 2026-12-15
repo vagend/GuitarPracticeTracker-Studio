@@ -1871,6 +1871,22 @@ const HATS=new Set(['hhclosed','hhpedal','hhopen']);
 // your sounds and folder sounds: the Hi-hat box under Sounds & options (it starts ticked when the name says hat or HH)
 const looksHat=id=>/hat|(^|[^a-z])hh/i.test(sndName(id)+' '+(USLOTS.includes(id)?((MC().extra||{})[id]||{}).file||'':id));
 const isHat=id=>{const o=(MC().hat||{})[id];return o!=null?!!o:looksHat(id)};
+// Which of your sounds are hi-hats: one line under Sounds & options, and a box to change it.
+function hatLine(ex){const c=ex.filter(id=>USLOTS.includes(id)||id.startsWith('f:'));if(!c.length)return'';
+  const h=c.filter(isHat).map(sndName);
+  return'<div class="vrow" style="grid-template-columns:minmax(0,1fr) auto"><span class="vname"><b>Hi-hat: '+esc(h.join(', ')||'none of your sounds')+'</b><small>These stop the hi-hat before them, like a real one (open, closed and pedal share one cymbal).</small></span><button class="xhats">Change\u2026</button></div>'}
+function hatDialog(ids){const d=document.createElement('dialog');d.className='askdlg';
+  d.innerHTML='<h2>Which of your sounds are hi-hats?</h2><p style="margin:0">A hi-hat stops the hi-hat before it, like a real one. Other sounds ring out.</p>'+
+    ids.map(id=>'<label class="chk" style="display:flex;gap:8px;margin:10px 0"><input type="checkbox" data-id="'+esc(id)+'"'+(isHat(id)?' checked':'')+'> '+esc(sndName(id))+'</label>').join('')+
+    (MC().folder?'<p style="margin:8px 0 0;opacity:.7;font-size:13px">Sounds from your sound folder show here while this exercise uses them.</p>':'')+
+    '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:18px"><button value="cancel">Cancel</button><button value="ok" class="pri">Done</button></div>';
+  d.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.value=='ok'){const M=MC();M.hat=M.hat||{};d.querySelectorAll('input').forEach(c=>M.hat[c.dataset.id]=c.checked);save();renderMet()}d.close()});
+  d.addEventListener('close',()=>d.remove());document.body.appendChild(d);d.showModal()}
+// asked once, when you add or replace one of your sounds (not when the name says it: "hat", "HH")
+async function askHat(v){const M=MC();M.hat=M.hat||{};delete M.hat[v];if(looksHat(v)){save();return}
+  const r=await choose('Is \u201c'+sndName(v)+'\u201d a hi-hat?','A hi-hat stops the hi-hat that\u2019s still ringing, like a real one: open, closed and pedal hats share one cymbal. Other sounds (crash, ride, snare\u2026) ring out.\n\nYou can change this later under Sounds & options.',
+    [{value:'no',label:'No, let it ring'},{value:'yes',label:'Yes, it\u2019s a hi-hat'}]);
+  M.hat[v]=r=='yes';save();renderMet()}
 const chokeOf=id=>HATS.has(id)||(id=='m'&&MC().kit!='click'&&mainSnd('m')=='std')||((USLOTS.includes(id)||id.startsWith('f:'))&&isHat(id))?1:0;
 const RINGING={};   // Web Audio (no Studio): the hi-hat still ringing, to cut it off
 function webChoke(id,a,t,src,gn){const c=chokeOf(id);if(!c)return;const r=RINGING[c];
@@ -2201,17 +2217,17 @@ function renderMet(){
     if(useEng()){engSyncSamples();voice(b.dataset.v,engNow()+.08);engFlush();return}
     await loadSamples();voice(b.dataset.v,a.currentTime+.02)});
   const ex=[...Object.keys(M.extra||{}).filter(id=>USLOTS.includes(id)),...neededSnds().filter(id=>!USLOTS.includes(id))].filter((id,i,a)=>a.indexOf(id)==i);
-  $('#metExtra').innerHTML='<div class="vrow" style="grid-template-columns:1fr auto"><span class="vname"><b>Your sounds and extra drums</b><small>Your sounds can go on any row (click a row\u2019s name in the pattern). Drums and folder sounds show here while this exercise uses them.</small></span>'+
-    (Object.keys(M.extra||{}).length<USLOTS.length?'<button class="xadd">Add your own sound\u2026</button>':'')+'</div>'+
+  $('#metExtra').innerHTML='<div class="vrow" style="grid-template-columns:1fr"><span class="vname"><b>Your sounds and extra drums</b><small>Your sounds can go on any row (click a row\u2019s name in the pattern). Drums and folder sounds show here while this exercise uses them.</small></span>'+
+    (Object.keys(M.extra||{}).length<USLOTS.length?'<button class="xadd" style="justify-self:start">Add your own sound\u2026</button>':'')+'</div>'+
     ex.map(id=>{const own=USLOTS.includes(id),u=own&&M.extra[id],fo=id.startsWith('f:');
       return'<div class="vrow" style="grid-template-columns:minmax(0,1fr) auto 100px auto auto auto"><span class="vname">'+(own?'<input class="vlab xname" data-id="'+id+'" value="'+esc(u.name)+'" maxlength="20" title="Rename this sound" aria-label="Name of this sound">':'<b>'+esc(sndName(id))+'</b>')+
       '<small>'+(own?'Your sample: '+esc(u.file):fo?'Your sound folder: '+esc(id.slice(2)):'Built-in drum (MuseScore General)')+'</small></span>'+
-      (own||fo?'<label class="chk" title="Tick for a hi-hat sound: it cuts off a hi-hat that\u2019s still ringing, and the next hi-hat cuts it off"><input type="checkbox" class="xhat" data-id="'+esc(id)+'"'+(isHat(id)?' checked':'')+'> Hi-hat</label>':'<span></span>')+
+      '<span></span>'+
       '<input type="range" min="0" max="1" step="0.05" value="'+(M.vol[id]??(own||fo?1:.8))+'" data-id="'+esc(id)+'" class="xvol" aria-label="'+esc(sndName(id))+' volume">'+
       '<button data-id="'+esc(id)+'" class="xtest" title="Play this sound">\u25b6</button>'+
-      (own?'<button data-id="'+id+'" class="xrep">Replace\u2026</button><button data-id="'+id+'" class="xrem" title="Remove this sound (rows that use it go quiet)">Remove</button>':'')+'</div>'}).join('');
+      (own?'<button data-id="'+id+'" class="xrep">Replace\u2026</button><button data-id="'+id+'" class="xrem" title="Remove this sound (rows that use it go quiet)">Remove</button>':'')+'</div>'}).join('')+hatLine(ex);
   $$('#metExtra .xvol').forEach(r=>r.oninput=()=>{M.vol[r.dataset.id]=+r.value;save()});
-  $$('#metExtra .xhat').forEach(c=>c.onchange=()=>{M.hat=M.hat||{};M.hat[c.dataset.id]=c.checked;save()});
+  $$('#metExtra .xhats').forEach(b=>b.onclick=()=>hatDialog(ex.filter(id=>USLOTS.includes(id)||id.startsWith('f:'))));
   $$('#metExtra .xtest').forEach(b=>b.onclick=async()=>{const a=audio(),id=b.dataset.id;
     if(useEng()){engSyncSamples();setTimeout(()=>{xvoice(id,engNow()+.08);engFlush()},MET.sent[id]?0:400);return}
     await loadSamples();xvoice(id,a.currentTime+.02)});
@@ -2333,7 +2349,7 @@ async function useSample(f,v){
       if(dec.duration>5){toast('That sample is '+dec.duration.toFixed(1)+' s long \u2014 use something under 5 s');return}
       await IDB.put(v,buf);SAMP[v]=dec;const M=MC();M.extra=M.extra||{};const old=M.extra[v];
       M.extra[v]={name:old?old.name:f.name.replace(/\.[^.]+$/,'').slice(0,20)||'My sound',file:f.name};save();
-      if(STUDIO_APP)engSendSample(v,f.name,buf);if(row===true)addRow(v);else if(typeof row=='number')setRowSound(row,v);else if(typeof row=='string'&&row.startsWith('main-'))setMainSnd(row.slice(5),v);else renderMet();toast('Using '+f.name)}
+      if(STUDIO_APP)engSendSample(v,f.name,buf);if(row===true)addRow(v);else if(typeof row=='number')setRowSound(row,v);else if(typeof row=='string'&&row.startsWith('main-'))setMainSnd(row.slice(5),v);else renderMet();toast('Using '+f.name);askHat(v)}
     catch(x){tell('Couldn\u2019t use that file as a sound. Try a WAV, AIFF or MP3 file.')}
     return}
   try{const buf=await f.arrayBuffer();const a=audio();const dec=await a.decodeAudioData(buf.slice(0));
