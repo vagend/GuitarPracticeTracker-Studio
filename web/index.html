@@ -1700,11 +1700,25 @@ const USLOTS=['u1','u2','u3','u4','u5'],MAXROWS=5;
 const sndSlot=id=>id=='p'?0:id=='s'?1:id=='m'?2:USLOTS.includes(id)?2+ +id.slice(1):8+DRUMS.findIndex(d=>d[0]==id);
 const sndName=id=>{const d=DRUMS.find(x=>x[0]==id);if(d)return d[1];const u=(MC().extra||{})[id];return u?u.name:'Missing sound'};
 let PROWS=[];
-function sndOptions(sel){const U=Object.entries(MC().extra||{});
-  return '<optgroup label="Built-in drums">'+DRUMS.map(([id,n])=>'<option value="'+id+'"'+(id==sel?' selected':'')+'>'+n+'</option>').join('')+'</optgroup>'+
+// Before, each main row could have its own sample. Those become "your sounds", and the row plays it from there.
+setTimeout(async()=>{const M=MC(),old=Object.entries(M.samples||{}).filter(([v])=>['p','s','m'].includes(v));if(!old.length)return;
+  M.extra=M.extra||{};M.main=M.main||{};
+  for(const [v,file] of old){const slot=USLOTS.find(id=>!M.extra[id]);if(!slot)break;
+    try{const buf=await IDB.get(v);if(!buf)continue;await IDB.put(slot,buf);M.extra[slot]={name:String(file).replace(/\.[^.]+$/,'').slice(0,20)||'My sound',file};M.main[v]=slot;try{await IDB.del(v)}catch(e){}}catch(e){continue}
+    delete M.samples[v]}
+  save();renderMet()});
+// the sounds a row can have: your sounds first (and adding one), then the built-in drums. `std`: a main row's
+// original sound ('Built-in kick' and so on) is offered first.
+function sndOptions(sel,std){const U=Object.entries(MC().extra||{});
+  return (std?'<option value="std"'+(sel=='std'?' selected':'')+'>'+std+'</option>':'')+
     '<optgroup label="Your sounds">'+U.map(([id,u])=>'<option value="'+id+'"'+(id==sel?' selected':'')+'>'+esc(u.name)+'</option>').join('')+
-    (sel&&!DRUMS.some(d=>d[0]==sel)&&!U.some(([id])=>id==sel)?'<option value="'+sel+'" selected>Missing sound</option>':'')+
-    (U.length<USLOTS.length?'<option value="new">Add your own sound\u2026</option>':'')+'</optgroup>'}   // the sounds of the extra rows of the pattern on screen
+    (sel&&sel!='std'&&!DRUMS.some(d=>d[0]==sel)&&!U.some(([id])=>id==sel)?'<option value="'+sel+'" selected>Missing sound</option>':'')+
+    (U.length<USLOTS.length?'<option value="new">Add your own sound\u2026</option>':'')+'</optgroup>'+
+    '<optgroup label="Built-in drums (MuseScore)">'+DRUMS.map(([id,n])=>'<option value="'+id+'"'+(id==sel?' selected':'')+'>'+n+'</option>').join('')+'</optgroup>'}
+// a main row's sound: 'std' (the metronome's own kick, snare, hi-hat or click), a drum, or one of your sounds.
+// Classic click is always the clicks.
+const mainSnd=v=>MC().kit=='click'?'std':((MC().main||{})[v]||'std');
+const STDNAME={p:'Built-in kick',s:'Built-in snare',m:'Built-in hi-hat'};   // the sounds of the extra rows of the pattern on screen
 const VK=P=>['p','s','m'].concat(Object.keys(P||{}).filter(k=>/^x\d$/.test(k)).sort());
 // A Custom pattern keeps its hits at 24 steps a beat (fits every division). What you see is what plays: the
 // division on screen picks which of them are shown and played; finer ones stay stored for when you switch back.
@@ -1762,20 +1776,23 @@ function syncPat(){const M=MC(),st=patState(),PB=patBars(),n=M.beats*M.sub*PB;PR
     else M.pat=defPattern(M.beats,M.sub,'beats',PB)}
   else M.pat=defPattern(M.beats,M.sub,st.kind=='backbeat'?'rock':st.kind=='clear'?'clear':'basic',PB);
   if(M.pat.p.length!=n){M.pat=defPattern(M.beats,M.sub,'basic',PB);PROWS=[]}
+  if(M.kit=='click')PROWS=[];   // Classic click is clicks only; the extra rows come back with the drum kit
   PROWS.forEach((_,k)=>{const a=M.pat['x'+k];if(!a||a.length!=n)M.pat['x'+k]=Array(n).fill(false)});
   for(const v of VK(M.pat))if(v[0]=='x'&&+v.slice(1)>=PROWS.length)delete M.pat[v]}
 // your edits go into the stored pattern: the squares on screen replace their steps; finer steps you can't see stay
 function keepCustom(){const M=MC(),st=patState(),PB=patBars(),o=st.kind=='custom'&&st.custom,ob=o&&(o.bars||1),n=M.beats*FINE*PB;
-  const c=o&&o.p&&o.beats==M.beats&&ob==PB&&o.p.length==o.beats*o.sub*ob&&FINE%o.sub==0?toFine(o):{beats:M.beats,sub:FINE,bars:PB};
-  c.rows=PROWS.slice();const step=FINE/M.sub;
+  const same=o&&o.p&&o.beats==M.beats&&ob==PB&&o.p.length==o.beats*o.sub*ob&&FINE%o.sub==0,c=same?toFine(o):{beats:M.beats,sub:FINE,bars:PB};
+  const rows=M.kit=='click'&&same?(o.rows||[]).slice(0,MAXROWS):PROWS.slice();   // Classic click: keep the hidden extra rows
+  c.rows=rows;const step=FINE/M.sub;
   for(const v of VK(M.pat)){if(!c[v]||c[v].length!=n)c[v]=Array(n).fill(false);M.pat[v].forEach((on,i)=>{c[v][Math.floor(i/M.sub)*FINE+(i%M.sub)*step]=!!on})}
-  for(const v of VK(c))if(v[0]=='x'&&+v.slice(1)>=PROWS.length)delete c[v];
+  for(const v of VK(c))if(v[0]=='x'&&+v.slice(1)>=rows.length)delete c[v];
   st.kind='custom';st.custom=c;save()}
 // is there a stored hit between this square and the next (a finer division than the one on screen)?
 function finerHits(v,i){const M=MC(),st=patState(),c=st.kind=='custom'&&st.custom;if(!c||c.sub!=FINE||c.beats!=M.beats||(c.bars||1)!=patBars()||!c[v])return false;
   const step=FINE/M.sub,t=Math.floor(i/M.sub)*FINE+(i%M.sub)*step;for(let j=t+1;j<t+step;j++)if(c[v][j])return true;return false}
 function addRow(id){const M=MC();if(PROWS.length>=MAXROWS)return;if(patState().kind!='custom')keepCustom();
   const k=PROWS.length;PROWS.push(id);M.pat['x'+k]=Array(M.pat.p.length).fill(false);keepCustom();renderMet();engSyncSamples();if(!useEng())loadSamples()}
+function setMainSnd(v,id){const M=MC();M.main=M.main||{};if(id=='std')delete M.main[v];else M.main[v]=id;save();renderMet();engSyncSamples();if(!useEng())loadSamples()}
 function setRowSound(k,id){if(!PROWS[k]||PROWS[k]==id)return;PROWS[k]=id;keepCustom();renderMet();if(!useEng())loadSamples()}
 async function removeRow(k){const M=MC(),a=M.pat['x'+k];
   if(a&&a.some(Boolean)&&!await ask('Remove the '+sndName(PROWS[k])+' row?','Its hits in this exercise’s pattern go with it.',{ok:'Remove'}))return;
@@ -1805,7 +1822,7 @@ function engHit(t,snd,fb,g,ch){MET.out.push([Math.round(t*1e5)/1e5,snd,fb,Math.r
 // One instrument, one sound at a time: a new hi-hat hit (open, closed or pedal) cuts off the one still ringing.
 // The Minor row is the hi-hat too while it plays the built-in drum kit.
 const HATS=new Set(['hhclosed','hhpedal','hhopen']);
-const chokeOf=id=>HATS.has(id)||(id=='m'&&MC().kit!='click'&&!(MC().samples||{}).m)?1:0;
+const chokeOf=id=>HATS.has(id)||(id=='m'&&MC().kit!='click'&&mainSnd('m')=='std')?1:0;
 const RINGING={};   // Web Audio (no Studio): the hi-hat still ringing, to cut it off
 function webChoke(id,a,t,src,gn){const c=chokeOf(id);if(!c)return;const r=RINGING[c];
   if(r&&r.end>t){try{r.g.gain.setValueAtTime(r.g.gain.value,t);r.g.gain.linearRampToValueAtTime(0,t+.015);r.s.stop(t+.02)}catch(e){}}
@@ -1882,13 +1899,11 @@ function engSendSample(v,name,buf){MET.sent[v]=name;studioSend({action:'metSampl
 // the bytes of an extra sound: a built-in drum (a file next to this page) or one of your sounds (the sample store)
 function sndBytes(id){return USLOTS.includes(id)?IDB.get(id):fetch('vendor/drums/'+id+'.wav').then(r=>r.ok?r.arrayBuffer():null)}
 function engSyncSamples(){if(!STUDIO_APP)return;const M=MC();
-  const ext=new Set([...PROWS,...Object.keys(M.extra||{})]);
+  const ext=new Set([...PROWS,...Object.keys(M.extra||{}),...['p','s','m'].map(mainSnd).filter(x=>x!='std')]);
   for(const id of USLOTS)if(!ext.has(id)&&MET.sent[id])engSendSample(id,null,null);   // a sound you removed
   for(const id of ext){const want=USLOTS.includes(id)?((M.extra||{})[id]||{}).file||null:id;if(!want||MET.sent[id]===want)continue;
     MET.sent[id]=want;sndBytes(id).then(buf=>{if(buf&&MET.sent[id]===want)engSendSample(id,want,buf)}).catch(()=>{})}
-  for(const v of['p','s','m']){const want=(M.samples||{})[v]||null;if(MET.sent[v]===want)continue;
-    if(!want){engSendSample(v,null,null);continue}
-    MET.sent[v]=want;IDB.get(v).then(buf=>{if(buf&&MET.sent[v]===want)engSendSample(v,want,buf)}).catch(()=>{})}}
+}
 function metTempo(){const v=num($('#bpm').value);return Math.min(400,Math.max(20,v>0?v:100))}
 let noiseBuf=null;
 function noise(a){if(!noiseBuf||noiseBuf.sampleRate!=a.sampleRate){noiseBuf=a.createBuffer(1,Math.floor(a.sampleRate*.5),a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}return noiseBuf}
@@ -1900,17 +1915,17 @@ function readyClick(t,accent){const M=MC();if(useEng()){engHit(t,accent?6:7,acce
 function voice(v,t){
   if(!usesMet(exById(T.ex)))return;const M=MC();
   if(v[0]=='x'){const id=PROWS[+v.slice(1)];if(id)xvoice(id,t);return}
-  if(useEng()){const b=ENGSND[M.kit=='click'?'click':'drums'][v];engHit(t,M.samples&&M.samples[v]?ENGUSER[v]:b,b,(M.vol[v]??1)*(+M.master),chokeOf(v));return}
+  const ms=mainSnd(v);if(ms!='std'){xvoice(ms,t,(M.vol[v]??1)*(+M.master),ENGSND.drums[v]);return}   // not loaded yet: the built-in sound
+  if(useEng()){const b=ENGSND[M.kit=='click'?'click':'drums'][v];engHit(t,b,b,(M.vol[v]??1)*(+M.master),chokeOf(v));return}
   const a=actx;if(!a)return;const g=a.createGain();g.gain.value=(M.vol[v]??1)*(+M.master);g.connect(a.destination);
-  if(SAMP[v]){const s=a.createBufferSource();s.buffer=SAMP[v];s.connect(g);s.start(t);return}
   if(M.kit=='click'){const o=a.createOscillator();o.frequency.value={p:1600,s:1100,m:800}[v];env(a,o,t,v=='m'?.35:.6,v=='m'?.03:.05).connect(g);o.start(t);o.stop(t+.08);return}
   if(v=='p'){const o=a.createOscillator();o.type='sine';o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);env(a,o,t,1,.35).connect(g);o.start(t);o.stop(t+.4);return}
   const n=a.createBufferSource();n.buffer=noise(a);const f=a.createBiquadFilter();f.type='highpass';n.connect(f);
   if(v=='s'){f.frequency.value=1200;env(a,f,t,.7,.18).connect(g);const o=a.createOscillator();o.type='triangle';o.frequency.value=190;env(a,o,t,.4,.1).connect(g);o.start(t);o.stop(t+.12);n.start(t);n.stop(t+.2)}
   else{f.frequency.value=7000;env(a,f,t,.35,.045).connect(g);n.start(t);n.stop(t+.06);webChoke('m',a,t,n,g)}
 }
-function xvoice(id,t){const M=MC(),g=(M.vol[id]??(USLOTS.includes(id)?1:.8))*(+M.master);
-  if(useEng()){engHit(t,8+sndSlot(id),255,g,chokeOf(id));return}   // 255: if it isn't loaded yet, nothing plays (not a stand-in)
+function xvoice(id,t,gain,fb){const M=MC(),g=gain??(M.vol[id]??(USLOTS.includes(id)?1:.8))*(+M.master);
+  if(useEng()){engHit(t,8+sndSlot(id),fb??255,g,chokeOf(id));return}   // 255: if it isn't loaded yet, nothing plays (not a stand-in)
   const a=actx;if(!a||!SAMP[id])return;const s=a.createBufferSource(),gn=a.createGain();gn.gain.value=g;s.buffer=SAMP[id];s.connect(gn);gn.connect(a.destination);webChoke(id,a,t,s,gn);s.start(t)}
 function metPump(){
   if(!MET.on||(!MET.eng&&!actx))return;const M=MC(),now=mNow(),ahead=MET.eng?.25:.12;
@@ -2113,17 +2128,19 @@ function renderMet(){
     h+='</div>';if(b==M.beats-1)h+='</div></div>'}
   $('#metGrid').innerHTML=h;gridLabels();
   const st=patState();$('#patSum').textContent=({basic:'Basic',backbeat:'Backbeat',custom:'Custom',clear:'Clear'}[st.kind]||'')+(PB>1?' · '+PB+' bars':'')+(PROWS.length?' · '+(3+PROWS.length)+' rows':'');
-  const ar=$('#metAddRow'),U=Object.entries(M.extra||{});ar.disabled=PROWS.length>=MAXROWS;
+  const ar=$('#metAddRow'),U=Object.entries(M.extra||{});ar.disabled=PROWS.length>=MAXROWS;ar.hidden=M.kit=='click';
   ar.innerHTML='<option value="">'+(PROWS.length>=MAXROWS?'5 extra rows (most)':'+ Row')+'</option>'+sndOptions('');
   engSyncSamples();
   // keyboard (Enter/Space) still toggles one cell; mouse/touch use the drag painter below
   $$('#metGrid .mc').forEach(c=>c.onclick=e=>{if(e.detail!==0)return;const v=c.dataset.v,i=+c.dataset.i;M.pat[v][i]=!M.pat[v][i];c.classList.toggle('on',M.pat[v][i]);keepCustom();renderMet()});
   $('#metKit').value=M.kit;$('#metMaster').value=M.master;$('#tabVolRow').hidden=!STUDIO_APP;$('#tabVol').value=M.tabVol??.8;
-  $('#metVoices').innerHTML=VOICES.map(([v,n,dk,ck])=>{const sm=M.samples&&M.samples[v];
-    return'<div class="vrow"><span class="vname"><input class="vlab" data-v="'+v+'" value="'+esc(vName(v))+'" placeholder="'+n+'" maxlength="20" title="Rename this row of the pattern (empty: '+n+')" aria-label="Name for the '+n.toLowerCase()+' row"><small>'+(sm?'Your sample: '+esc(sm):'Built-in '+(M.kit=='click'?ck:dk))+'</small></span>'+
+  $('#metVoices').innerHTML=VOICES.map(([v,n,dk,ck])=>
+    '<div class="vrow" style="grid-template-columns:minmax(0,1fr) minmax(0,200px) 100px auto"><span class="vname"><input class="vlab" data-v="'+v+'" value="'+esc(vName(v))+'" placeholder="'+n+'" maxlength="20" title="Rename this row of the pattern (empty: '+n+')" aria-label="Name for the '+n.toLowerCase()+' row"><small>'+(M.kit=='click'?'Classic click: '+ck:'Row '+(v=='p'?1:v=='s'?2:3)+' of the pattern')+'</small></span>'+
+    (M.kit=='click'?'<span></span>':'<select class="vsnd" data-v="'+v+'" title="The sound this row plays" aria-label="Sound of the '+n.toLowerCase()+' row">'+sndOptions(mainSnd(v),STDNAME[v])+'</select>')+
     '<input type="range" min="0" max="1" step="0.05" value="'+(M.vol[v]??1)+'" data-v="'+v+'" class="vvol" aria-label="'+n+' volume">'+
-    '<button data-v="'+v+'" class="vtest" title="Play this sound">▶</button>'+
-    '<button data-v="'+v+'" class="vup">'+(sm?'Replace…':'Use my sample…')+'</button>'+(sm?'<button data-v="'+v+'" class="vdel" title="Go back to the built-in sound">Remove</button>':'')+'</div>'}).join('');
+    '<button data-v="'+v+'" class="vtest" title="Play this sound">▶</button></div>').join('');
+  $$('#metVoices .vsnd').forEach(x=>x.onchange=()=>{const v=x.dataset.v,id=x.value;if(id=='new'){x.value=mainSnd(v);addSound('main-'+v);return}
+    setMainSnd(v,id)});
   $$('#metVoices .vvol').forEach(r=>r.oninput=()=>{M.vol[r.dataset.v]=+r.value;save()});
   $$('#metVoices .vlab').forEach(t=>{t.oninput=()=>{const v=t.dataset.v,n=t.value.trim();M.names=M.names||{};
       if(n&&n!=VOICES.find(x=>x[0]==v)[1])M.names[v]=n;else delete M.names[v];save();gridLabels()};
@@ -2131,11 +2148,8 @@ function renderMet(){
   $$('#metVoices .vtest').forEach(b=>b.onclick=async()=>{const a=audio();
     if(useEng()){engSyncSamples();voice(b.dataset.v,engNow()+.08);engFlush();return}
     await loadSamples();voice(b.dataset.v,a.currentTime+.02)});
-  $$('#metVoices .vup').forEach(b=>b.onclick=()=>{const v=b.dataset.v;upVoice=v;
-    pickFile('sample-'+v,'Choose a sound for '+VOICES.find(x=>x[0]==v)[1].toLowerCase()+' beats','*.wav;*.aif;*.aiff;*.mp3;*.m4a;*.ogg;*.flac',20*1024*1024,$('#metFile'),f=>useSample(f,v))});
-  $$('#metVoices .vdel').forEach(b=>b.onclick=async()=>{const v=b.dataset.v;try{await IDB.del(v)}catch(e){}delete SAMP[v];delete M.samples[v];save();engSyncSamples();renderMet()});
   const ex=[...Object.keys(M.extra||{}).filter(id=>USLOTS.includes(id)),...PROWS.filter(id=>!USLOTS.includes(id))].filter((id,i,a)=>a.indexOf(id)==i);
-  $('#metExtra').innerHTML='<div class="vrow" style="grid-template-columns:1fr auto"><span class="vname"><b>More sounds</b><small>For extra rows (+ Row under the pattern). Built-in drums show here while this exercise uses them.</small></span>'+
+  $('#metExtra').innerHTML='<div class="vrow" style="grid-template-columns:1fr auto"><span class="vname"><b>Your sounds and extra drums</b><small>Your sounds can go on any row (choose them above, or + Row under the pattern). Built-in drums show here while this exercise\u2019s extra rows use them.</small></span>'+
     (Object.keys(M.extra||{}).length<USLOTS.length?'<button class="xadd">Add your own sound\u2026</button>':'')+'</div>'+
     ex.map(id=>{const own=USLOTS.includes(id),u=own&&M.extra[id];
       return'<div class="vrow"><span class="vname">'+(own?'<input class="vlab xname" data-id="'+id+'" value="'+esc(u.name)+'" maxlength="20" title="Rename this sound" aria-label="Name of this sound">':'<b>'+esc(sndName(id))+'</b>')+
@@ -2151,8 +2165,9 @@ function renderMet(){
   $$('#metExtra .xadd').forEach(b=>b.onclick=()=>addSound(false));
   $$('#metExtra .xname').forEach(t=>{t.oninput=()=>{const n=t.value.trim();if(n){M.extra[t.dataset.id].name=n;save();gridLabels()}};t.onchange=()=>{t.value=M.extra[t.dataset.id].name;renderMet()};t.onkeydown=e=>{if(e.key=='Enter')t.blur()}});
   $$('#metExtra .xrem').forEach(b=>b.onclick=async()=>{const id=b.dataset.id;
-    if(!await ask('Remove '+sndName(id)+'?','Rows that use it, in any exercise, go quiet until you add a sound again.',{ok:'Remove'}))return;
-    try{await IDB.del(id)}catch(e){}delete SAMP[id];delete M.extra[id];save();engSyncSamples();renderMet()});
+    const mains=['p','s','m'].filter(v=>(M.main||{})[v]==id);
+    if(!await ask('Remove '+sndName(id)+'?','Extra rows that use it, in any exercise, go quiet until you add a sound again.'+(mains.length?' '+mains.map(vName).join(' and ')+' go back to '+(mains.length>1?'their':'its')+' built-in sound.':''),{ok:'Remove'}))return;
+    try{await IDB.del(id)}catch(e){}delete SAMP[id];delete M.extra[id];mains.forEach(v=>delete M.main[v]);save();engSyncSamples();renderMet()});
   $('#patSec').open=!M.patHide;
   renderMetTempo();renderMetBtn();
 }
@@ -2237,7 +2252,7 @@ const IDB={db:null,open(){return new Promise((res,rej)=>{if(this.db)return res(t
 let upVoice=null,samplesLoading=null;
 function loadSamples(){if(samplesLoading)return samplesLoading;const M=MC(),a=actx;if(!a)return Promise.resolve();
   samplesLoading=Promise.all([...Object.keys(M.samples||{}).filter(v=>!SAMP[v]).map(async v=>{try{const buf=await IDB.get(v);if(buf)SAMP[v]=await a.decodeAudioData(buf.slice(0))}catch(e){}}),
-    ...[...new Set([...PROWS,...Object.keys(M.extra||{})])].filter(id=>!SAMP[id]).map(async id=>{try{const buf=await sndBytes(id);if(buf)SAMP[id]=await a.decodeAudioData(buf.slice(0))}catch(e){}})]).finally(()=>{samplesLoading=null});
+    ...[...new Set([...PROWS,...Object.keys(M.extra||{}),...['p','s','m'].map(mainSnd).filter(x=>x!='std')])].filter(id=>!SAMP[id]).map(async id=>{try{const buf=await sndBytes(id);if(buf)SAMP[id]=await a.decodeAudioData(buf.slice(0))}catch(e){}})]).finally(()=>{samplesLoading=null});
   return samplesLoading}
 $('#metFile').onchange=e=>{const f=e.target.files[0],v=upVoice;e.target.value='';if(f&&v)useSample(f,v)};
 // your own sound for extra rows: the first free slot (or `slot` to replace one); `row`: add a row with it
@@ -2250,7 +2265,7 @@ async function useSample(f,v){
       if(dec.duration>5){toast('That sample is '+dec.duration.toFixed(1)+' s long \u2014 use something under 5 s');return}
       await IDB.put(v,buf);SAMP[v]=dec;const M=MC();M.extra=M.extra||{};const old=M.extra[v];
       M.extra[v]={name:old?old.name:f.name.replace(/\.[^.]+$/,'').slice(0,20)||'My sound',file:f.name};save();
-      if(STUDIO_APP)engSendSample(v,f.name,buf);if(row===true)addRow(v);else if(typeof row=='number')setRowSound(row,v);else renderMet();toast('Using '+f.name)}
+      if(STUDIO_APP)engSendSample(v,f.name,buf);if(row===true)addRow(v);else if(typeof row=='number')setRowSound(row,v);else if(typeof row=='string'&&row.startsWith('main-'))setMainSnd(row.slice(5),v);else renderMet();toast('Using '+f.name)}
     catch(x){tell('Couldn\u2019t use that file as a sound. Try a WAV, AIFF or MP3 file.')}
     return}
   try{const buf=await f.arrayBuffer();const a=audio();const dec=await a.decodeAudioData(buf.slice(0));
