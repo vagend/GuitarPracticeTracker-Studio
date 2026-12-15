@@ -13,7 +13,7 @@ window.STUDIO_CHANGES = [
     'Metronome: each exercise keeps its own beats per bar and division. Edit exercise shows the same settings, so there\u2019s one place to change them.',
     'Metronome: the pattern is as long as the exercise. Set Length to 2 bars and the grid shows 2 bars of your beats per bar to fill in; with Use tab on, it\u2019s as long as the tab bars you play (up to 8 bars). Each tab bar plays its part of it.',
     'Tempo ladder: count-ins are one bar of your beats per bar, and changing Count-in between repeats works again.',
-    'Tempo ladder: clicking a tempo while it runs goes to that tempo (it could land several steps off), and the tempo you picked is outlined until it starts.',
+    'Tempo ladder: clicking a tempo while it runs goes to that tempo right away (it used to wait for the bar to finish, and could land several steps off). It starts from the top of the exercise, after your count-in if you set one. The previous and next buttons work the same way.',
     'Clearer words: bars instead of measures, and Goal unit instead of Measure label.',
     'The Exercise card on the Practice page shows the exercise\u2019s technique.',
     'Exercises: a Load shared… button opens exercises or a routine someone shared with you, and adds them to your exercises. Import backup also accepts those files now.',

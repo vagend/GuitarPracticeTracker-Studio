@@ -1921,7 +1921,12 @@ function curvePause(){const C=CURVE;if(!C.on||C.paused)return;C.paused=true;C.co
 function curveResume(){const C=CURVE;if(!C.on||!C.paused)return;C.paused=false;C.resume=true;C.bar=0;metStart();renderCurve()}
 function curveSkip(d){const C=CURVE;if(!C.on)return;
   if(C.paused){C.idx=Math.max(0,C.idx+d);C.rep=1;C.stay=false;if(C.idx>=C.steps.length){C.idx=C.steps.length-1}setTempo(C.steps[C.idx]);C.top=Math.max(C.top,C.steps[C.idx]);renderCurve();return}
-  C.jump+=d;if(C.idx+C.jump<0)C.jump=-C.idx;renderCurve()}
+  // playing: go there now, from the start of the exercise (with the count-in before a new tempo, if it's set)
+  const j=Math.max(0,C.idx+(C.jump||0)+d);C.jump=0;C.stay=false;
+  if(j>=C.steps.length){curveDone();return}
+  C.start=j;C.first=true;
+  if(MET.on){engClear();MET.step=0;MET.q=[];MET.bar=null;TABPTR=null;MET.next=mNow()+(MET.eng?.15:.08)}
+  C.idx=j;setTempo(C.steps[j]);renderCurve()}
 function stepStart(){const C=CURVE;setTempo(C.steps[C.idx]);C.top=Math.max(C.top,C.steps[C.idx]);C.rep=1;
   if(C.ready>0){C.counting=true;C.kind='tempo';C.readyN=C.ready;C.readyBar=1}else{C.counting=false;C.bar=1}}
 // called at the start of every measure: count-in measures (beats only), then `bars` repeats of `len` measures, with optional count-in measures between repeats
