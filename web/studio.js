@@ -8,6 +8,8 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.4', 'Dec 14, 2026', [
+    'Metronome pattern: the row names line up with the squares again, and every line of squares has its own (with several bars, or when they wrap).',
+    'Metronome: rename the Primary, Secondary and Minor rows under Sounds & options (click the name). Clear it to go back to the built-in name.',
     'Play, Pause and Stop answer every mouse click on the Mac (some clicks used to be ignored).',
     'Metronome: Division goes down to 32nds, with a Triplets checkbox (8th, 16th or 32nd triplets).',
     'Metronome: each exercise keeps its own beats per bar and division. Edit exercise shows the same settings, so there\u2019s one place to change them.',

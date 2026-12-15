@@ -60,8 +60,10 @@ h1{font:600 20px/1.2 Georgia,serif;margin:0}
 #metCard.gr .grtag{display:inline-block}
 #metCard.gr .beatdots i.now{background:var(--e3);border-color:var(--e3);color:#1a1204}
 .mwrap{display:flex;gap:8px;align-items:flex-start}
-.mlab{display:grid;grid-template-rows:16px repeat(3,24px);gap:4px;font-size:12px;color:var(--mut);padding-top:5px;flex:none}
-.mlab span{display:flex;align-items:center}
+.mlab{display:grid;grid-template-rows:16px repeat(3,24px);gap:4px;font-size:12px;color:var(--mut);padding:5px 0;flex:none;max-width:110px}
+.mlab span{display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vlab{font:inherit;font-weight:700;color:var(--fg);background:transparent;border:1px solid transparent;border-radius:6px;padding:1px 4px;margin-left:-5px;width:100%;max-width:200px}
+.vlab:hover{border-color:var(--line)}.vlab:focus{border-color:var(--acc);outline:none;background:var(--card)}
 .mgrid{display:flex;flex-wrap:wrap;gap:8px;min-width:0;touch-action:none;user-select:none;-webkit-user-select:none}
 .mbar{flex-basis:100%;font:600 12px/1 system-ui,sans-serif;color:var(--mut);margin:4px 0 -2px}
 .mbeat{display:grid;grid-template-columns:repeat(var(--n),24px);grid-template-rows:16px repeat(3,24px);gap:4px;padding:5px;border-radius:9px;background:var(--soft)}
@@ -397,7 +399,6 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
       </div>
       <div class="row" style="gap:12px;align-items:center"><div class="beatdots" id="metDots" title="The beats of the bar; the lit one is playing now"></div><span class="grtag" style="font-weight:700">Count-in</span></div>
       <div class="mwrap">
-        <div class="mlab"><span>&nbsp;</span><span>Primary</span><span>Secondary</span><span>Minor</span></div>
         <div class="mgrid" id="metGrid"></div>
       </div>
       <div class="row" style="margin-top:10px">
@@ -1221,7 +1222,8 @@ const EXPICK=new Set();
 function routines(){return D.routines||(D.routines=[])}
 function activeRoutine(){const id=D.settings.routine;return id?routines().find(r=>r.id==id)||null:null}
 function inRoutine(e,R){return !!R&&R.ex.some(x=>x.id==e.id)}
-if(!D.settings.poolJoined){D.exercises.forEach(e=>{if(e.pool===false)delete e.pool});D.settings.poolJoined=1;save()}
+// save once the page has finished loading: save() uses things defined further down (it stopped the page loading)
+if(!D.settings.poolJoined){D.exercises.forEach(e=>{if(e.pool===false)delete e.pool});D.settings.poolJoined=1;setTimeout(save)}
 function exShown(e){if(!e)return false;if(e.trainer)return !e.archived;const R=activeRoutine();return R?inRoutine(e,R):!e.archived&&e.pool!==false}
 function renderPicks(){const n=EXPICK.size;$('#exSelN').textContent=n?n+' selected':'';$('#rtSave').hidden=!n;
   $('#rtAdd').hidden=![...EXPICK].some(id=>(exById(id)||{}).pool===false);
@@ -1677,6 +1679,16 @@ const VOICES=[['p','Primary','kick','high click'],['s','Secondary','snare','midd
 const MDEF={readyBars:1,repReady:0,beats:4,sub:1,pat:null,kit:'drums',vol:{p:1,s:.8,m:.5},master:.8,withTimer:false,follow:true,samples:{}};
 D.settings.metro=Object.assign(clone(MDEF),D.settings.metro||{});
 const MC=()=>D.settings.metro||(D.settings.metro=clone(MDEF));
+// the row names (Primary, Secondary, Minor) can be renamed under Sounds & options
+const vName=v=>{const M=MC(),n=M.names&&M.names[v];return n||VOICES.find(x=>x[0]==v)[1]};
+// The names go at the start of every line of squares: with several bars, or when the squares wrap, each line gets its own.
+function gridLabels(){const g=$('#metGrid');if(!g)return;g.querySelectorAll('.mlab').forEach(x=>x.remove());
+  const lab='<span>&nbsp;</span>'+['p','s','m'].map(v=>'<span title="'+esc(vName(v))+'">'+esc(vName(v))+'</span>').join('');let top=null;
+  for(const b of g.querySelectorAll('.mbeat')){const pr=b.previousElementSibling;
+    if(!pr||pr.classList.contains('mbar')||b.offsetTop>top+2){const l=document.createElement('div');l.className='mlab';l.innerHTML=lab;g.insertBefore(l,b)}
+    top=b.offsetTop}
+  gridLabels.w=g.clientWidth}
+if(window.ResizeObserver)new ResizeObserver(()=>{const g=$('#metGrid');if(g&&g.clientWidth!==gridLabels.w)gridLabels()}).observe(document.getElementById('metGrid'));
 // The pattern is as long as the exercise (Length, in bars; with Use tab, the tab bars it plays), up to 8 bars.
 function patBars(){const ex=typeof T!='undefined'&&exById(T.ex);if(!ex||ex.trainer)return 1;return Math.max(1,Math.min(8,(tabOn(ex)?tabLen(ex):ex.lenBars)||1))}
 function tileBars(r,bars){if(bars<=1)return r;const t={p:[],s:[],m:[]};for(let k=0;k<bars;k++)for(const v of['p','s','m'])t[v]=t[v].concat(r[v]);return t}
@@ -2023,16 +2035,19 @@ function renderMet(){
     for(let k=0;k<M.sub;k++){const t=k==0?b+1:M.sub==4?lab[k]:M.sub==3?tl[k]:M.sub==2?'&':M.sub==8&&k%2==0?lab[k/2]:M.sub==6&&k%2==0?tl[k/2]:M.sub==12&&k%4==0?tl[k/4]:'';h+='<span class="mh">'+t+'</span>'}
     for(const v of['p','s','m'])for(let k=0;k<M.sub;k++){const i=gb*M.sub+k;h+='<button class="mc '+v+(M.pat[v][i]?' on':'')+'" data-v="'+v+'" data-i="'+i+'" aria-label="'+v+' step '+(i+1)+'"></button>'}
     h+='</div>'}
-  $('#metGrid').innerHTML=h;
+  $('#metGrid').innerHTML=h;gridLabels();
   // keyboard (Enter/Space) still toggles one cell; mouse/touch use the drag painter below
   $$('#metGrid .mc').forEach(c=>c.onclick=e=>{if(e.detail!==0)return;const v=c.dataset.v,i=+c.dataset.i;M.pat[v][i]=!M.pat[v][i];c.classList.toggle('on',M.pat[v][i]);keepCustom();renderMet()});
   $('#metKit').value=M.kit;$('#metMaster').value=M.master;$('#tabVolRow').hidden=!STUDIO_APP;$('#tabVol').value=M.tabVol??.8;
   $('#metVoices').innerHTML=VOICES.map(([v,n,dk,ck])=>{const sm=M.samples&&M.samples[v];
-    return'<div class="vrow"><span class="vname"><b>'+n+'</b><small>'+(sm?'Your sample: '+esc(sm):'Built-in '+(M.kit=='click'?ck:dk))+'</small></span>'+
+    return'<div class="vrow"><span class="vname"><input class="vlab" data-v="'+v+'" value="'+esc(vName(v))+'" placeholder="'+n+'" maxlength="20" title="Rename this row of the pattern (empty: '+n+')" aria-label="Name for the '+n.toLowerCase()+' row"><small>'+(sm?'Your sample: '+esc(sm):'Built-in '+(M.kit=='click'?ck:dk))+'</small></span>'+
     '<input type="range" min="0" max="1" step="0.05" value="'+(M.vol[v]??1)+'" data-v="'+v+'" class="vvol" aria-label="'+n+' volume">'+
     '<button data-v="'+v+'" class="vtest" title="Play this sound">▶</button>'+
     '<button data-v="'+v+'" class="vup">'+(sm?'Replace…':'Use my sample…')+'</button>'+(sm?'<button data-v="'+v+'" class="vdel" title="Go back to the built-in sound">Remove</button>':'')+'</div>'}).join('');
   $$('#metVoices .vvol').forEach(r=>r.oninput=()=>{M.vol[r.dataset.v]=+r.value;save()});
+  $$('#metVoices .vlab').forEach(t=>{t.oninput=()=>{const v=t.dataset.v,n=t.value.trim();M.names=M.names||{};
+      if(n&&n!=VOICES.find(x=>x[0]==v)[1])M.names[v]=n;else delete M.names[v];save();gridLabels()};
+    t.onchange=()=>{t.value=vName(t.dataset.v)};t.onkeydown=e=>{if(e.key=='Enter')t.blur()}});
   $$('#metVoices .vtest').forEach(b=>b.onclick=async()=>{const a=audio();
     if(useEng()){engSyncSamples();voice(b.dataset.v,engNow()+.08);engFlush();return}
     await loadSamples();voice(b.dataset.v,a.currentTime+.02)});
