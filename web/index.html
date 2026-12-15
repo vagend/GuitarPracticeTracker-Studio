@@ -60,7 +60,7 @@ h1{font:600 20px/1.2 Georgia,serif;margin:0}
 #metCard.gr .grtag{display:inline-block}
 #metCard.gr .beatdots i.now{background:var(--e3);border-color:var(--e3);color:#1a1204}
 .mwrap{display:flex;gap:8px;align-items:flex-start}
-.mlab{display:grid;grid-template-rows:16px repeat(var(--r,3),24px);gap:4px;font-size:12px;color:var(--mut);padding:5px 0;flex:none;max-width:110px}
+.mlab{display:grid;grid-template-rows:16px repeat(var(--r,3),24px);gap:4px;font-size:12px;color:var(--mut);padding:5px 0;flex:none;max-width:150px}
 .mlab span{display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vlab{font:inherit;font-weight:700;color:var(--fg);background:transparent;border:1px solid transparent;border-radius:6px;padding:1px 4px;margin-left:-5px;width:100%;max-width:200px}
 .vlab:hover{border-color:var(--line)}.vlab:focus{border-color:var(--acc);outline:none;background:var(--card)}
@@ -69,7 +69,7 @@ h1{font:600 20px/1.2 Georgia,serif;margin:0}
 .mbar{font:600 12px/1 system-ui,sans-serif;color:var(--mut);margin-top:2px}
 .mbeat{display:grid;grid-template-columns:repeat(var(--n),24px);grid-template-rows:16px repeat(var(--r,3),24px);gap:4px;padding:5px;border-radius:9px;background:var(--soft)}
 .mc{position:relative}.mc.fine::after{content:'••';position:absolute;left:0;right:0;bottom:1px;font:700 8px/8px system-ui;letter-spacing:1px;color:var(--acc);text-align:center}.mc.fine.on::after{color:var(--accfg,#1a1205)}
-.mlab .xsnd{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:5px;padding:0 2px;margin-left:-3px;max-width:92px;cursor:pointer;text-overflow:ellipsis}
+.mlab .xsnd{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:5px;padding:0 2px;margin-left:-3px;max-width:128px;cursor:pointer;text-overflow:ellipsis}
 .mlab .xsnd:hover{border-color:var(--line)}.mlab .xsnd:focus{border-color:var(--acc);outline:none}.mlab .xsnd option,.mlab .xsnd optgroup{color:var(--fg);background:var(--card)}
 .mlab .xdel{border:0;background:none;color:var(--mut);padding:0 0 0 4px;font-size:13px;line-height:1;cursor:pointer}.mlab .xdel:hover{color:var(--fg)}
 #patSec>summary{cursor:pointer;color:var(--mut);margin:2px 0 8px}#patSec>summary b{color:var(--fg);font-weight:600}
@@ -1718,7 +1718,9 @@ function sndOptions(sel,std){const U=Object.entries(MC().extra||{});
 // a main row's sound: 'std' (the metronome's own kick, snare, hi-hat or click), a drum, or one of your sounds.
 // Classic click is always the clicks.
 const mainSnd=v=>MC().kit=='click'?'std':((MC().main||{})[v]||'std');
-const STDNAME={p:'Built-in kick',s:'Built-in snare',m:'Built-in hi-hat'};   // the sounds of the extra rows of the pattern on screen
+const STDNAME={p:'Built-in kick',s:'Built-in snare',m:'Built-in hi-hat'};
+// the built-in choice of a main row: your name for the row if you renamed it, otherwise what it is
+const stdLabel=v=>(MC().names||{})[v]||STDNAME[v];   // the sounds of the extra rows of the pattern on screen
 const VK=P=>['p','s','m'].concat(Object.keys(P||{}).filter(k=>/^x\d$/.test(k)).sort());
 // A Custom pattern keeps its hits at 24 steps a beat (fits every division). What you see is what plays: the
 // division on screen picks which of them are shown and played; finer ones stay stored for when you switch back.
@@ -1731,7 +1733,9 @@ function toFine(o){if(o.sub==FINE)return clone(o);const c={beats:o.beats,sub:FIN
 const vName=v=>{const M=MC(),n=M.names&&M.names[v];return n||VOICES.find(x=>x[0]==v)[1]};
 // The names go at the start of every line of squares: with several bars, or when the squares wrap, each line gets its own.
 function gridLabels(){const g=$('#metGrid');if(!g)return;g.querySelectorAll('.mlab').forEach(x=>x.remove());
-  const lab='<span>&nbsp;</span>'+['p','s','m'].map(v=>'<span title="'+esc(vName(v))+'">'+esc(vName(v))+'</span>').join('')+
+  const kit=MC().kit!='click';
+  const lab='<span>&nbsp;</span>'+['p','s','m'].map(v=>kit?'<span title="'+esc(vName(v))+': click to change the sound"><select class="xsnd msnd" data-v="'+v+'" aria-label="Sound of the '+esc(vName(v))+' row">'+sndOptions(mainSnd(v),stdLabel(v))+'</select></span>'
+      :'<span title="'+esc(vName(v))+'">'+esc(vName(v))+'</span>').join('')+
     PROWS.map((id,k)=>'<span title="'+esc(sndName(id))+' (click to change the sound)"><select class="xsnd" data-k="'+k+'" aria-label="Sound of this row">'+sndOptions(id)+'</select><button class="xdel" data-k="'+k+'" title="Remove this row from this exercise" aria-label="Remove the '+esc(sndName(id))+' row">✕</button></span>').join('');let top=null;
   // bars sit side by side when there's room: a line starts wherever a beat is lower than the one before it
   for(const b of g.querySelectorAll('.mbeat')){const t=b.getBoundingClientRect().top;
@@ -2182,7 +2186,9 @@ let GD=null;
 function gridPaint(c){const M=MC(),v=c.dataset.v,i=+c.dataset.i,k=v+i;if(GD.done.has(k))return;GD.done.add(k);
   M.pat[v][i]=GD.on;c.classList.toggle('on',GD.on);if(v=='p'&&i%M.sub==0)GD.dots=true}
 $('#metGrid').addEventListener('click',e=>{const x=e.target.closest('.xdel');if(x)removeRow(+x.dataset.k)});
-$('#metGrid').addEventListener('change',e=>{const x=e.target.closest('.xsnd');if(!x)return;const k=+x.dataset.k,id=x.value;
+$('#metGrid').addEventListener('change',e=>{const ms=e.target.closest('.msnd');
+  if(ms){const v=ms.dataset.v;if(ms.value=='new'){ms.value=mainSnd(v);addSound('main-'+v)}else setMainSnd(v,ms.value);return}
+  const x=e.target.closest('.xsnd');if(!x)return;const k=+x.dataset.k,id=x.value;
   if(id=='new'){x.value=PROWS[k];addSound(k)}else setRowSound(k,id)});
 $('#metGrid').addEventListener('pointerdown',e=>{if(e.target.closest('.mlab'))e.stopPropagation()},true);
 $('#metAddRow').onchange=e=>{const id=e.target.value;e.target.value='';if(!id)return;if(id=='new')addSound(true);else addRow(id)};
