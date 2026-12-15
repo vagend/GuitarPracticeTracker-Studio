@@ -1277,12 +1277,19 @@ function exPlugins(ids){if(!STUDIO_APP)return Promise.resolve({});
   if(!rtPlugListen){rtPlugListen=true;try{window.__JUCE__.backend.addEventListener('studioExPlugins',m=>{if(rtPlugWait){rtPlugWait((m&&m.plugins)||{});rtPlugWait=null}})}catch(e){}}
   return new Promise(res=>{rtPlugWait=res;studioSend({action:'exPlugins',ids:ids.map(String)});setTimeout(()=>{if(rtPlugWait==res){rtPlugWait=null;res({})}},3000)})}
 // a routine file: the exercises (with their schedules, tabs and, in Studio, plugins), in the routine's order
-async function routineFile(ids,name){const plugs=await exPlugins(ids);
+// Your sounds and folder sounds that the exercises' patterns use travel with them: small ones (2 MB at most) as the
+// sound itself, bigger ones by name, so whoever loads it sees what to put there.
+async function routineFile(ids,name,kind){const plugs=await exPlugins(ids);
   const exs=ids.map(id=>{const e=clone(exById(id));delete e.archived;delete e.pool;delete e.poolSched;if(e.tab)delete e.tab.path;const p=plugs[String(id)];if(p)e.plugin=p;return e});
-  return{fn:name.replace(/[\\/:*?"<>|]+/g,' ').trim()+' (routine).json',text:JSON.stringify({guitarPracticeRoutine:1,name,made:new Date().toISOString().slice(0,10),exercises:exs},null,1)}}
+  const used=new Set();exs.forEach(e=>{const c=e.metPat&&e.metPat.custom;(c&&c.rows||[]).forEach(id=>{if(USLOTS.includes(id)||id.startsWith('f:'))used.add(id)})});
+  const sounds={};for(const id of used){const own=USLOTS.includes(id),file=own?((MC().extra||{})[id]||{}).file||'':id.slice(2).replace(/^.*\//,'');
+    let data=null;try{const buf=own?await IDB.get(id):await folderBytes(id);if(buf&&buf.byteLength<=2*1024*1024)data=b64FromBytes(new Uint8Array(buf))}catch(e){}
+    sounds[id]={name:sndName(id).replace(/ \(missing\)$/,''),file,hat:isHat(id),data}}
+  const suffix=kind=='routine'?' (routine)':ids.length==1?' (exercise)':' (exercises)';
+  return{fn:name.replace(/[\\/:*?"<>|]+/g,' ').trim()+suffix+'.json',text:JSON.stringify({guitarPracticeRoutine:1,name,made:new Date().toISOString().slice(0,10),exercises:exs,sounds},null,1)}}
 $('#rtSave').onclick=async()=>{const ids=[...EXPICK].filter(id=>exById(id));if(!ids.length)return;
   const R=activeRoutine(),name=await promptText('Save as routine',ids.length+' exercise'+(ids.length==1?'':'s')+' with their schedules, tabs'+(STUDIO_APP?' and plugins':'')+'. Next, choose where to save it.',R?R.name:'','Next');if(!name)return;
-  const F=await routineFile(ids,name);
+  const F=await routineFile(ids,name,'routine');
   download(F.fn,F.text,'application/json','routine',()=>{
     const old=routines().find(r=>r.name.toLowerCase()==name.toLowerCase()),r={id:old?old.id:uid(),name,ex:ids.map(id=>{const e=exById(id);return{id,days:(e.days||[]).slice(),timeGoal:e.timeGoal??null}})};
     if(old)Object.assign(old,r);else routines().push(r);EXPICK.clear();save();renderExercises()})};
@@ -1305,10 +1312,19 @@ async function importRoutine(f){let o;
   catch(x){tell(o&&Array.isArray(o.entries)?'That’s a backup, not a routine. Use Settings › Backup › Import backup.':'That file doesn’t look like a Guitar Practice routine.');return}
   const key=e=>(e.name||'').trim().toLowerCase()+'|'+(e.technique||'')+'|'+(e.sub||'').trim().toLowerCase();
   let next=Math.max(0,...D.exercises.map(x=>+x.id||0),...D.entries.map(x=>+x.ex||0))+1,plugs={},noPlug=[];const ex=[];
+  // their sounds: included ones join your sounds (or match one you have); the rest stay named, so you can pick a replacement
+  const M=MC(),smap={},gone=[];M.extra=M.extra||{};
+  for(const [id,sd] of Object.entries(o.sounds||{})){const nm=String(sd.name||'Sound').slice(0,20),file=String(sd.file||'');
+    if(id.startsWith('f:')&&FOLDER.files&&FOLDER.files.includes(id.slice(2))){smap[id]=id;continue}   // it's in your folder too
+    const have=Object.entries(M.extra).find(([,u])=>u.file==file&&u.name==nm);if(have){smap[id]=have[0];continue}
+    const slot=USLOTS.find(k=>!M.extra[k]);
+    if(sd.data&&slot){try{const buf=bytesFromB64(sd.data).buffer;await IDB.put(slot,buf);M.extra[slot]={name:nm,file};if(sd.hat!=null){M.hat=M.hat||{};M.hat[slot]=!!sd.hat}smap[id]=slot;delete SAMP[slot];continue}catch(e){}}
+    smap[id]='gone:'+nm.replace(/\|/g,' ')+'|'+file;gone.push(nm)}
   o.exercises.forEach(e=>{if(e.trainer)return;
     let m=D.exercises.find(x=>!x.trainer&&key(x)==key(e));
     if(m){if(!m.tab&&e.tab)m.tab=e.tab}
     else{m=clone(e);delete m.plugin;delete m.pool;m.id=next++;m.trainer=false;m.archived=false;D.exercises.push(m);
+      const c=m.metPat&&m.metPat.custom;if(c&&c.rows)c.rows=c.rows.map(id=>smap[id]||(USLOTS.includes(id)||id.startsWith('f:')?'gone:Their sound|':id));
       if(e.plugin){if(STUDIO_APP)plugs[m.id]=e.plugin;else noPlug.push(e.plugin.name)}}
     if(m.technique&&!D.techniques.includes(m.technique))D.techniques.push(m.technique);
     ex.push({id:m.id,days:(e.days||[]).slice(),timeGoal:e.timeGoal??null})});
@@ -1317,7 +1333,9 @@ async function importRoutine(f){let o;
   const r={id:old?old.id:uid(),name,ex};if(old)Object.assign(old,r);else routines().push(r);
   setRoutine(r.id);if(view!='exercises'&&view!='practice')show('exercises');
   toast('Loaded the routine “'+name+'”');
-  if(noPlug.length)tell('Plugins ('+noPlug.join(', ')+') only load in Guitar Practice Studio.')}
+  if(noPlug.length)tell('Plugins ('+noPlug.join(', ')+') only load in Guitar Practice Studio.');
+  if(gone.length)tell('Some sounds weren\u2019t included (too big, or your 5 sounds are full): '+[...new Set(gone)].join(', ')+'. Their rows are marked \u201cmissing\u201d; click a row\u2019s name to pick another sound.');
+  engSyncSamples();if(!useEng())loadSamples();renderMet()}
 function convert(){const b=num($('#cvBpm').value),f=+$('#cvFrom').value,t=+$('#cvTo').value;if(!(b>0)){$('#cvOut').textContent='';$('#cvNps').textContent='';return}
   const r=b*f/t,fn=$('#cvFrom').selectedOptions[0].text,tn=$('#cvTo').selectedOptions[0].text;
   $('#cvOut').innerHTML=trim(b)+' BPM in '+esc(fn)+' = <b>'+trim(r)+' BPM</b> in '+esc(tn);
@@ -1697,8 +1715,26 @@ const DRUMS=[['kick','Kick'],['snare','Snare'],['stick','Side stick'],['clap','C
   ['hhopen','Open hi-hat'],['crash','Crash'],['crash2','Crash 2'],['splash','Splash'],['china','China'],['ride','Ride'],['ride2','Ride 2'],['bell','Ride bell'],
   ['tomhigh','High tom'],['tommid','Middle tom'],['tomfloor','Floor tom'],['tambourine','Tambourine'],['cowbell','Cowbell']];
 const USLOTS=['u1','u2','u3','u4','u5'],MAXROWS=5;
-const sndSlot=id=>id=='p'?0:id=='s'?1:id=='m'?2:USLOTS.includes(id)?2+ +id.slice(1):8+DRUMS.findIndex(d=>d[0]==id);
-const sndName=id=>{const d=DRUMS.find(x=>x[0]==id);if(d)return d[1];const u=(MC().extra||{})[id];return u?u.name:'Missing sound'};
+// Sound ids: 'p','s','m' (main rows' own), a drum ('crash'), your sounds ('u1'-'u5'), a file in your sound folder
+// ('f:' + its path in the folder), or a shared sound this computer doesn't have ('gone:' + name + '|' + file name).
+const sndSlot=id=>{if(id=='p')return 0;if(id=='s')return 1;if(id=='m')return 2;if(USLOTS.includes(id))return 2+ +id.slice(1);
+  if(id.startsWith('f:'))return fslot(id);const d=DRUMS.findIndex(x=>x[0]==id);return d<0?-1:8+d};
+const baseName=f=>String(f).replace(/^.*\//,'').replace(/\.[^.]+$/,'');
+const sndName=id=>{const d=DRUMS.find(x=>x[0]==id);if(d)return d[1];
+  if(id.startsWith('gone:'))return id.slice(5).split('|')[0]+' (missing)';
+  if(id.startsWith('f:'))return baseName(id.slice(2))+(FOLDER.files&&!FOLDER.files.includes(id.slice(2))?' (missing)':'');
+  const u=(MC().extra||{})[id];return u?u.name:'Missing sound'};
+const sndTitle=id=>id.startsWith('gone:')?'A shared sound you don\u2019t have (it was \u201c'+id.slice(5).split('|')[1]+'\u201d): choose another':id.startsWith('f:')?'From your sound folder: '+id.slice(2):sndName(id);
+// ---- your sound folder (Studio): its sound files are in every sound menu ----
+const FOLDER={files:null,path:null};const FSLOT={};
+function folderList(){const M=MC();if(STUDIO_APP&&M.folder)studioSend({action:'listFolder',path:M.folder})}
+function chooseFolder(){if(!STUDIO_APP){tell('A sound folder works in Guitar Practice Studio.');return}studioSend({action:'pickFolder',key:'folder'})}
+// folder sounds get engine slots 27-63 as rows use them
+function fslot(id){if(FSLOT[id]!=null)return FSLOT[id];const used=new Set(Object.values(FSLOT));
+  for(let k=27;k<64;k++)if(!used.has(k)){FSLOT[id]=k;return k}
+  const need=new Set(neededSnds());for(const [o,k] of Object.entries(FSLOT))if(!need.has(o)){delete FSLOT[o];delete MET.sent[o];FSLOT[id]=k;return k}
+  return -1}
+function neededSnds(){const M=MC();return[...new Set([...PROWS,...Object.keys(M.extra||{}),...['p','s','m'].map(mainSnd).filter(x=>x!='std')])].filter(id=>!id.startsWith('gone:'))}
 let PROWS=[];
 // Before, each main row could have its own sample. Those become "your sounds", and the row plays it from there.
 setTimeout(async()=>{const M=MC(),old=Object.entries(M.samples||{}).filter(([v])=>['p','s','m'].includes(v));if(!old.length)return;
@@ -1709,11 +1745,17 @@ setTimeout(async()=>{const M=MC(),old=Object.entries(M.samples||{}).filter(([v])
   save();renderMet()});
 // the sounds a row can have: your sounds first (and adding one), then the built-in drums. `std`: a main row's
 // original sound ('Built-in kick' and so on) is offered first.
-function sndOptions(sel,std){const U=Object.entries(MC().extra||{});
-  return (std?'<option value="std"'+(sel=='std'?' selected':'')+'>'+std+'</option>':'')+
+function sndOptions(sel,std){const M=MC(),U=Object.entries(M.extra||{}),F=STUDIO_APP&&M.folder&&FOLDER.files||[];
+  const known=sel=='std'||DRUMS.some(d=>d[0]==sel)||U.some(([id])=>id==sel)||(sel.startsWith('f:')&&F.includes(sel.slice(2)));
+  // the folder's files, grouped by subfolder
+  const groups={};F.slice(0,1500).forEach(r=>{const d=r.includes('/')?r.replace(/\/[^/]*$/,''):'';(groups[d]=groups[d]||[]).push(r)});
+  const fname=baseName(M.folder||'');
+  return (std?'<option value="std"'+(sel=='std'?' selected':'')+'>'+esc(std)+'</option>':'')+
+    (sel&&!known?'<option value="'+esc(sel)+'" selected>'+esc(sndName(sel))+'</option>':'')+
     '<optgroup label="Your sounds">'+U.map(([id,u])=>'<option value="'+id+'"'+(id==sel?' selected':'')+'>'+esc(u.name)+'</option>').join('')+
-    (sel&&sel!='std'&&!DRUMS.some(d=>d[0]==sel)&&!U.some(([id])=>id==sel)?'<option value="'+sel+'" selected>Missing sound</option>':'')+
-    (U.length<USLOTS.length?'<option value="new">Add your own sound\u2026</option>':'')+'</optgroup>'+
+    (U.length<USLOTS.length?'<option value="new">Add your own sound\u2026</option>':'')+
+    (STUDIO_APP?'<option value="folder">'+(M.folder?'Change sound folder\u2026':'Choose a sound folder\u2026')+'</option>':'')+'</optgroup>'+
+    Object.keys(groups).sort().map(d=>'<optgroup label="'+esc('Folder: '+fname+(d?' \u203a '+d:''))+'">'+groups[d].map(r=>'<option value="'+esc('f:'+r)+'"'+('f:'+r==sel?' selected':'')+'>'+esc(baseName(r))+'</option>').join('')+'</optgroup>').join('')+
     '<optgroup label="Built-in drums (MuseScore)">'+DRUMS.map(([id,n])=>'<option value="'+id+'"'+(id==sel?' selected':'')+'>'+n+'</option>').join('')+'</optgroup>'}
 // a main row's sound: 'std' (the metronome's own kick, snare, hi-hat or click), a drum, or one of your sounds.
 // Classic click is always the clicks.
@@ -1736,7 +1778,7 @@ function gridLabels(){const g=$('#metGrid');if(!g)return;g.querySelectorAll('.ml
   const kit=MC().kit!='click';
   const lab='<span>&nbsp;</span>'+['p','s','m'].map(v=>kit?'<span title="'+esc(vName(v))+': click to change the sound"><select class="xsnd msnd" data-v="'+v+'" aria-label="Sound of the '+esc(vName(v))+' row">'+sndOptions(mainSnd(v),stdLabel(v))+'</select></span>'
       :'<span title="'+esc(vName(v))+'">'+esc(vName(v))+'</span>').join('')+
-    PROWS.map((id,k)=>'<span title="'+esc(sndName(id))+' (click to change the sound)"><select class="xsnd" data-k="'+k+'" aria-label="Sound of this row">'+sndOptions(id)+'</select><button class="xdel" data-k="'+k+'" title="Remove this row from this exercise" aria-label="Remove the '+esc(sndName(id))+' row">✕</button></span>').join('');let top=null;
+    PROWS.map((id,k)=>'<span title="'+esc(sndTitle(id))+' (click to change the sound)"><select class="xsnd" data-k="'+k+'" aria-label="Sound of this row">'+sndOptions(id)+'</select><button class="xdel" data-k="'+k+'" title="Remove this row from this exercise" aria-label="Remove the '+esc(sndName(id))+' row">✕</button></span>').join('');let top=null;
   // bars sit side by side when there's room: a line starts wherever a beat is lower than the one before it
   for(const b of g.querySelectorAll('.mbeat')){const t=b.getBoundingClientRect().top;
     if(top==null||t>top+2){const l=document.createElement('div');l.className='mlab';l.style.setProperty('--r',3+PROWS.length);l.innerHTML=lab;b.parentNode.insertBefore(l,b)}
@@ -1816,8 +1858,8 @@ if(STUDIO_APP)try{window.__JUCE__.backend.addEventListener('studioLevel',l=>{if(
   // a clock message that arrives late would make the engine's time look earlier than it is (and the first click could be
   // scheduled too late to play): keep whichever estimate is later, drifting back slowly in case the clocks differ
   ENG.p=now;ENG.t=Math.abs(cand-est)<.25?Math.max(cand,est-.005):cand;ENG.ok=!!l.ok;ENG.lat=+l.lat||0;ENG.seen=ENG.p});
-  window.__JUCE__.backend.addEventListener('studioMet',m=>{if(!m||!m.error)return;const n=(VOICES.find(x=>x[0]==m.v)||[,'a'])[1].toLowerCase();
-    toast(m.error=='long'?'Your '+n+' sample is too long for Studio (5 s at most); using the built-in sound':'Studio couldn’t play your '+n+' sample; using the built-in sound')})}catch(e){}
+  window.__JUCE__.backend.addEventListener('studioMet',m=>{if(!m||!m.error)return;const v=VOICES.find(x=>x[0]==m.v),n=v?'your '+v[1].toLowerCase()+' sample':'\u201c'+sndName(m.v)+'\u201d';
+    toast(m.error=='long'?'Studio can\u2019t play '+n+': it\u2019s longer than 5 s':m.error=='missing'?'Studio can\u2019t find '+n+' (moved or deleted?)':m.error=='big'?n+' is too big a file':'Studio couldn\u2019t play '+n)})}catch(e){}
 function engNow(){return ENG.t+(performance.now()-ENG.p)/1000}
 function engReady(){return STUDIO_APP&&ENG.ok&&performance.now()-ENG.seen<1000}
 function useEng(){return MET.on?MET.eng:engReady()}
@@ -1826,7 +1868,10 @@ function engHit(t,snd,fb,g,ch){MET.out.push([Math.round(t*1e5)/1e5,snd,fb,Math.r
 // One instrument, one sound at a time: a new hi-hat hit (open, closed or pedal) cuts off the one still ringing.
 // The Minor row is the hi-hat too while it plays the built-in drum kit.
 const HATS=new Set(['hhclosed','hhpedal','hhopen']);
-const chokeOf=id=>HATS.has(id)||(id=='m'&&MC().kit!='click'&&mainSnd('m')=='std')?1:0;
+// your sounds and folder sounds: the Hi-hat box under Sounds & options (it starts ticked when the name says hat or HH)
+const looksHat=id=>/hat|(^|[^a-z])hh/i.test(sndName(id)+' '+(USLOTS.includes(id)?((MC().extra||{})[id]||{}).file||'':id));
+const isHat=id=>{const o=(MC().hat||{})[id];return o!=null?!!o:looksHat(id)};
+const chokeOf=id=>HATS.has(id)||(id=='m'&&MC().kit!='click'&&mainSnd('m')=='std')||((USLOTS.includes(id)||id.startsWith('f:'))&&isHat(id))?1:0;
 const RINGING={};   // Web Audio (no Studio): the hi-hat still ringing, to cut it off
 function webChoke(id,a,t,src,gn){const c=chokeOf(id);if(!c)return;const r=RINGING[c];
   if(r&&r.end>t){try{r.g.gain.setValueAtTime(r.g.gain.value,t);r.g.gain.linearRampToValueAtTime(0,t+.015);r.s.stop(t+.02)}catch(e){}}
@@ -1903,7 +1948,9 @@ function engSendSample(v,name,buf){MET.sent[v]=name;studioSend({action:'metSampl
 // the bytes of an extra sound: a built-in drum (a file next to this page) or one of your sounds (the sample store)
 function sndBytes(id){return USLOTS.includes(id)?IDB.get(id):fetch('vendor/drums/'+id+'.wav').then(r=>r.ok?r.arrayBuffer():null)}
 function engSyncSamples(){if(!STUDIO_APP)return;const M=MC();
-  const ext=new Set([...PROWS,...Object.keys(M.extra||{}),...['p','s','m'].map(mainSnd).filter(x=>x!='std')]);
+  const ext=new Set(neededSnds().filter(id=>!id.startsWith('f:')));
+  for(const id of neededSnds().filter(id=>id.startsWith('f:'))){if(!M.folder)break;const sl=fslot(id);if(sl<0)continue;const want=M.folder+'|'+sl;
+    if(MET.sent[id]===want)continue;MET.sent[id]=want;studioSend({action:'soundFile',path:M.folder,rel:id.slice(2),slot:sl,v:id})}
   for(const id of USLOTS)if(!ext.has(id)&&MET.sent[id])engSendSample(id,null,null);   // a sound you removed
   for(const id of ext){const want=USLOTS.includes(id)?((M.extra||{})[id]||{}).file||null:id;if(!want||MET.sent[id]===want)continue;
     MET.sent[id]=want;sndBytes(id).then(buf=>{if(buf&&MET.sent[id]===want)engSendSample(id,want,buf)}).catch(()=>{})}
@@ -1928,8 +1975,9 @@ function voice(v,t){
   if(v=='s'){f.frequency.value=1200;env(a,f,t,.7,.18).connect(g);const o=a.createOscillator();o.type='triangle';o.frequency.value=190;env(a,o,t,.4,.1).connect(g);o.start(t);o.stop(t+.12);n.start(t);n.stop(t+.2)}
   else{f.frequency.value=7000;env(a,f,t,.35,.045).connect(g);n.start(t);n.stop(t+.06);webChoke('m',a,t,n,g)}
 }
-function xvoice(id,t,gain,fb){const M=MC(),g=gain??(M.vol[id]??(USLOTS.includes(id)?1:.8))*(+M.master);
-  if(useEng()){engHit(t,8+sndSlot(id),fb??255,g,chokeOf(id));return}   // 255: if it isn't loaded yet, nothing plays (not a stand-in)
+function xvoice(id,t,gain,fb){const M=MC(),g=gain??(M.vol[id]??(USLOTS.includes(id)||id.startsWith('f:')?1:.8))*(+M.master),sl=sndSlot(id);
+  if(sl<0){if(fb!=null&&useEng())engHit(t,fb,fb,g,0);return}   // a sound this computer doesn't have: the row's built-in sound, or nothing
+  if(useEng()){engHit(t,8+sl,fb??255,g,chokeOf(id));return}   // 255: if it isn't loaded yet, nothing plays (not a stand-in)
   const a=actx;if(!a||!SAMP[id])return;const s=a.createBufferSource(),gn=a.createGain();gn.gain.value=g;s.buffer=SAMP[id];s.connect(gn);gn.connect(a.destination);webChoke(id,a,t,s,gn);s.start(t)}
 function metPump(){
   if(!MET.on||(!MET.eng&&!actx))return;const M=MC(),now=mNow(),ahead=MET.eng?.25:.12;
@@ -2143,7 +2191,7 @@ function renderMet(){
     (M.kit=='click'?'<span></span>':'<select class="vsnd" data-v="'+v+'" title="The sound this row plays" aria-label="Sound of the '+n.toLowerCase()+' row">'+sndOptions(mainSnd(v),STDNAME[v])+'</select>')+
     '<input type="range" min="0" max="1" step="0.05" value="'+(M.vol[v]??1)+'" data-v="'+v+'" class="vvol" aria-label="'+n+' volume">'+
     '<button data-v="'+v+'" class="vtest" title="Play this sound">▶</button></div>').join('');
-  $$('#metVoices .vsnd').forEach(x=>x.onchange=()=>{const v=x.dataset.v,id=x.value;if(id=='new'){x.value=mainSnd(v);addSound('main-'+v);return}
+  $$('#metVoices .vsnd').forEach(x=>x.onchange=()=>{const v=x.dataset.v,id=x.value;if(id=='folder'){x.value=mainSnd(v);chooseFolder();return}if(id=='new'){x.value=mainSnd(v);addSound('main-'+v);return}
     setMainSnd(v,id)});
   $$('#metVoices .vvol').forEach(r=>r.oninput=()=>{M.vol[r.dataset.v]=+r.value;save()});
   $$('#metVoices .vlab').forEach(t=>{t.oninput=()=>{const v=t.dataset.v,n=t.value.trim();M.names=M.names||{};
@@ -2152,16 +2200,18 @@ function renderMet(){
   $$('#metVoices .vtest').forEach(b=>b.onclick=async()=>{const a=audio();
     if(useEng()){engSyncSamples();voice(b.dataset.v,engNow()+.08);engFlush();return}
     await loadSamples();voice(b.dataset.v,a.currentTime+.02)});
-  const ex=[...Object.keys(M.extra||{}).filter(id=>USLOTS.includes(id)),...PROWS.filter(id=>!USLOTS.includes(id))].filter((id,i,a)=>a.indexOf(id)==i);
-  $('#metExtra').innerHTML='<div class="vrow" style="grid-template-columns:1fr auto"><span class="vname"><b>Your sounds and extra drums</b><small>Your sounds can go on any row (choose them above, or + Row under the pattern). Built-in drums show here while this exercise\u2019s extra rows use them.</small></span>'+
+  const ex=[...Object.keys(M.extra||{}).filter(id=>USLOTS.includes(id)),...neededSnds().filter(id=>!USLOTS.includes(id))].filter((id,i,a)=>a.indexOf(id)==i);
+  $('#metExtra').innerHTML='<div class="vrow" style="grid-template-columns:1fr auto"><span class="vname"><b>Your sounds and extra drums</b><small>Your sounds can go on any row (click a row\u2019s name in the pattern). Drums and folder sounds show here while this exercise uses them.</small></span>'+
     (Object.keys(M.extra||{}).length<USLOTS.length?'<button class="xadd">Add your own sound\u2026</button>':'')+'</div>'+
-    ex.map(id=>{const own=USLOTS.includes(id),u=own&&M.extra[id];
-      return'<div class="vrow"><span class="vname">'+(own?'<input class="vlab xname" data-id="'+id+'" value="'+esc(u.name)+'" maxlength="20" title="Rename this sound" aria-label="Name of this sound">':'<b>'+esc(sndName(id))+'</b>')+
-      '<small>'+(own?'Your sample: '+esc(u.file):'Built-in drum (MuseScore General)')+'</small></span>'+
-      '<input type="range" min="0" max="1" step="0.05" value="'+(M.vol[id]??(own?1:.8))+'" data-id="'+id+'" class="xvol" aria-label="'+esc(sndName(id))+' volume">'+
-      '<button data-id="'+id+'" class="xtest" title="Play this sound">\u25b6</button>'+
+    ex.map(id=>{const own=USLOTS.includes(id),u=own&&M.extra[id],fo=id.startsWith('f:');
+      return'<div class="vrow" style="grid-template-columns:minmax(0,1fr) auto 100px auto auto auto"><span class="vname">'+(own?'<input class="vlab xname" data-id="'+id+'" value="'+esc(u.name)+'" maxlength="20" title="Rename this sound" aria-label="Name of this sound">':'<b>'+esc(sndName(id))+'</b>')+
+      '<small>'+(own?'Your sample: '+esc(u.file):fo?'Your sound folder: '+esc(id.slice(2)):'Built-in drum (MuseScore General)')+'</small></span>'+
+      (own||fo?'<label class="chk" title="Tick for a hi-hat sound: it cuts off a hi-hat that\u2019s still ringing, and the next hi-hat cuts it off"><input type="checkbox" class="xhat" data-id="'+esc(id)+'"'+(isHat(id)?' checked':'')+'> Hi-hat</label>':'<span></span>')+
+      '<input type="range" min="0" max="1" step="0.05" value="'+(M.vol[id]??(own||fo?1:.8))+'" data-id="'+esc(id)+'" class="xvol" aria-label="'+esc(sndName(id))+' volume">'+
+      '<button data-id="'+esc(id)+'" class="xtest" title="Play this sound">\u25b6</button>'+
       (own?'<button data-id="'+id+'" class="xrep">Replace\u2026</button><button data-id="'+id+'" class="xrem" title="Remove this sound (rows that use it go quiet)">Remove</button>':'')+'</div>'}).join('');
   $$('#metExtra .xvol').forEach(r=>r.oninput=()=>{M.vol[r.dataset.id]=+r.value;save()});
+  $$('#metExtra .xhat').forEach(c=>c.onchange=()=>{M.hat=M.hat||{};M.hat[c.dataset.id]=c.checked;save()});
   $$('#metExtra .xtest').forEach(b=>b.onclick=async()=>{const a=audio(),id=b.dataset.id;
     if(useEng()){engSyncSamples();setTimeout(()=>{xvoice(id,engNow()+.08);engFlush()},MET.sent[id]?0:400);return}
     await loadSamples();xvoice(id,a.currentTime+.02)});
@@ -2187,9 +2237,20 @@ function gridPaint(c){const M=MC(),v=c.dataset.v,i=+c.dataset.i,k=v+i;if(GD.done
   M.pat[v][i]=GD.on;c.classList.toggle('on',GD.on);if(v=='p'&&i%M.sub==0)GD.dots=true}
 $('#metGrid').addEventListener('click',e=>{const x=e.target.closest('.xdel');if(x)removeRow(+x.dataset.k)});
 $('#metGrid').addEventListener('change',e=>{const ms=e.target.closest('.msnd');
-  if(ms){const v=ms.dataset.v;if(ms.value=='new'){ms.value=mainSnd(v);addSound('main-'+v)}else setMainSnd(v,ms.value);return}
+  if(ms){const v=ms.dataset.v;if(ms.value=='folder'){ms.value=mainSnd(v);chooseFolder()}else if(ms.value=='new'){ms.value=mainSnd(v);addSound('main-'+v)}else setMainSnd(v,ms.value);return}
   const x=e.target.closest('.xsnd');if(!x)return;const k=+x.dataset.k,id=x.value;
-  if(id=='new'){x.value=PROWS[k];addSound(k)}else setRowSound(k,id)});
+  if(id=='folder'){x.value=PROWS[k];chooseFolder()}else if(id=='new'){x.value=PROWS[k];addSound(k)}else setRowSound(k,id)});
+if(STUDIO_APP)try{window.__JUCE__.backend.addEventListener('studioFolder',m=>{if(!m||m.cancel)return;const M=MC();
+    if(m.key=='folder'){M.folder=m.path;save();for(const id of Object.keys(FSLOT)){delete FSLOT[id];delete MET.sent[id]}}
+    if(m.path!==M.folder)return;const was=JSON.stringify(FOLDER.files);FOLDER.files=m.error?[]:(m.files||[]);
+    if(m.key=='folder'){if(m.error)tell('Studio couldn\u2019t read that folder.');else toast(FOLDER.files.length+' sound'+(FOLDER.files.length==1?'':'s')+' in \u201c'+baseName(m.path)+'\u201d')}
+    if(was!==JSON.stringify(FOLDER.files)||m.key=='folder'){renderMet();engSyncSamples()}});
+  // a folder sound's bytes (sharing it)
+  window.__JUCE__.backend.addEventListener('studioSoundFile',m=>{const r=m&&SFWAIT[m.v];if(!r)return;delete SFWAIT[m.v];r(m.data?bytesFromB64(m.data).buffer:null)})}catch(e){}
+const SFWAIT={};
+function folderBytes(id){return new Promise(res=>{if(!STUDIO_APP||!MC().folder){res(null);return}SFWAIT[id]=res;studioSend({action:'soundFile',path:MC().folder,rel:id.slice(2),slot:-1,v:id,send:true});setTimeout(()=>{if(SFWAIT[id]){delete SFWAIT[id];res(null)}},8000)})}
+// the folder's list when Studio starts and whenever you come back to it (you may have added sounds)
+setTimeout(folderList,300);addEventListener('focus',folderList);
 $('#metGrid').addEventListener('pointerdown',e=>{if(e.target.closest('.mlab'))e.stopPropagation()},true);
 // + Row: a new row with a sound the pattern isn't using yet; its name is the menu to change it
 $('#metAddRow').onclick=()=>{const pick=['crash','ride','hhopen','bell','splash','china','ride2','crash2'].find(id=>!PROWS.includes(id))||'crash';addRow(pick)};

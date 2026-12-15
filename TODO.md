@@ -1,8 +1,6 @@
 # To do (notes from the user, for the next update)
 
-- **Share names files "(routine)"**: Share (Exercises page) uses `routineFile()`, which always names the file
-  "<name> (routine).json". One exercise, or exercises with no schedule, aren't a routine. Name shared files
-  "(exercise)" / "(exercises)"; keep "(routine)" for Save as routine. Load shared must keep reading all of them.
+- ~~Share names files "(routine)"~~: done Dec 15 (Share names files "(exercise)" / "(exercises)").
 - **Undecided, user is trying exercises first**:
   - Beat-number rings (`.beatdots i.pb`): mark beats where Primary plays on the beat, but only from bar 1 of a
     multi-bar pattern. Options: leave, follow the playing bar, or remove.

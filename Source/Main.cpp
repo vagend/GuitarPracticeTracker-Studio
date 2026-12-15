@@ -519,6 +519,9 @@ private:
         else if (action == "guitarVol") { engine.setGuitarVolume ((float) (double) msg.getProperty ("v", 1.0)); return; }
         else if (action == "tabVol")   { engine.tabSynth.setVolume ((float) (double) msg.getProperty ("v", 0.8)); return; }
         else if (action == "metSample") { setMetronomeSample (msg); return; }
+        else if (action == "pickFolder") { pickSoundFolder (msg); return; }
+        else if (action == "listFolder") { listSoundFolder (msg.getProperty ("path", {}).toString(), {}); return; }
+        else if (action == "soundFile") { readSoundFile (msg); return; }
         else if (action == "showData") appData.revealToUser();
         else if (action == "openSource") juce::URL ("https://github.com/vagend/GuitarPracticeTracker-Studio").launchInDefaultBrowser();
         else if (action == "autoUpdate") { settings.setValue ("autoUpdateCheck", (bool) msg.getProperty ("on", true)); settings.saveIfNeeded(); }
@@ -1178,6 +1181,102 @@ private:
     {
         settings.setValue ("lastFolder." + key, chosen.getParentDirectory().getFullPathName());
         settings.saveIfNeeded();
+    }
+
+    //==========================================================================
+    // Your sound folder: the metronome's sound menus list the sound files in it (and its subfolders), and
+    // Studio reads one when a row uses it, so you don't have to add sounds one at a time.
+    // "studioFolder" event: { key, path, files: [paths relative to the folder, with /], error }.
+    static juce::String soundPatterns() { return "*.wav;*.aif;*.aiff;*.mp3;*.flac;*.ogg;*.m4a"; }
+
+    void pickSoundFolder (const juce::var& msg)
+    {
+        const auto key = msg.getProperty ("key", "folder").toString();
+        const juce::File start (settings.getValue ("soundFolder"));
+        chooser = std::make_unique<juce::FileChooser> ("Choose your sound folder",
+                      start.isDirectory() ? start : juce::File::getSpecialLocation (juce::File::userMusicDirectory));
+        const juce::Component::SafePointer<MainComponent> self (this);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                              [self, key] (const juce::FileChooser& fc)
+        {
+            if (self == nullptr) return;
+            const auto dir = fc.getResult();
+            if (dir == juce::File() || ! dir.isDirectory())
+            {
+                auto* o = new juce::DynamicObject();
+                o->setProperty ("key", key);
+                o->setProperty ("cancel", true);
+                self->web->emitEventIfBrowserIsVisible ("studioFolder", juce::var (o));
+                return;
+            }
+            self->settings.setValue ("soundFolder", dir.getFullPathName());
+            self->settings.saveIfNeeded();
+            self->listSoundFolder (dir.getFullPathName(), key);
+        });
+    }
+
+    void listSoundFolder (const juce::String& path, const juce::String& key)
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("key", key);
+        o->setProperty ("path", path);
+        const juce::File dir (path);
+        juce::Array<juce::var> files;
+        if (path.isEmpty() || ! juce::File::isAbsolutePath (path) || ! dir.isDirectory())
+            o->setProperty ("error", "missing");
+        else
+        {
+            for (const auto& entry : juce::RangedDirectoryIterator (dir, true, soundPatterns(), juce::File::findFiles))
+            {
+                const auto& f = entry.getFile();
+                if (f.isHidden() || f.getFileName().startsWithChar ('.'))
+                    continue;
+                files.add (f.getRelativePathFrom (dir).replaceCharacter ('\\', '/'));
+                if (files.size() >= 2000)
+                    break;
+            }
+        }
+        o->setProperty ("files", files);
+        web->emitEventIfBrowserIsVisible ("studioFolder", juce::var (o));
+    }
+
+    // One sound from the folder: into a metronome sample slot ("slot" >= 0), and/or back to the page as
+    // base64 ("send": for sharing it). Errors go back as "studioMet" { v, error } like your samples'.
+    void readSoundFile (const juce::var& msg)
+    {
+        const auto v = msg.getProperty ("v", {}).toString();
+        const juce::File dir (msg.getProperty ("path", {}).toString());
+        const auto rel = msg.getProperty ("rel", {}).toString();
+        const int slot = (int) msg.getProperty ("slot", -1);
+        const bool send = (bool) msg.getProperty ("send", false);
+        juce::String error;
+        juce::MemoryBlock mb;
+        if (! juce::File::isAbsolutePath (dir.getFullPathName()) || rel.isEmpty())
+            error = "missing";
+        else
+        {
+            const auto f = dir.getChildFile (rel.replaceCharacter ('/', juce::File::getSeparatorChar()));
+            if (! f.isAChildOf (dir) || ! f.existsAsFile())   error = "missing";   // only files inside the folder
+            else if (f.getSize() > 20 * 1024 * 1024)           error = "big";
+            else if (! f.loadFileAsData (mb))                  error = "read";
+        }
+        if (error.isEmpty() && slot >= 0)
+            error = engine.metronome.setUserSample (slot, mb);
+        if (send)
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("v", v);
+            if (error.isNotEmpty()) o->setProperty ("error", error);
+            else                    o->setProperty ("data", juce::Base64::toBase64 (mb.getData(), mb.getSize()));
+            web->emitEventIfBrowserIsVisible ("studioSoundFile", juce::var (o));
+        }
+        else if (error.isNotEmpty())
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("v", v);
+            o->setProperty ("error", error);
+            web->emitEventIfBrowserIsVisible ("studioMet", juce::var (o));
+        }
     }
 
     // A file for one of the page's browse buttons (your metronome samples, restoring a backup), with

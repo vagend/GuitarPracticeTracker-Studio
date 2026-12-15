@@ -19,7 +19,7 @@ public:
                  clickP, clickS, clickM,      // high, middle, low click
                  readyAccent, readyBeat,      // the tempo ladder's count-in
                  userP, userS, userM,         // your own samples for the three main rows; then more
-                 numSounds = userP + 32 };    // sample slots (extra rows: your sounds and the built-in drums)
+                 numSounds = userP + 64 };    // sample slots (your sounds, the built-in drums, your sound folder)
     static constexpr int numUser = numSounds - userP;
     static constexpr int noFallback = 255;    // a hit whose sample isn't loaded plays nothing
 
