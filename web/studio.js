@@ -8,6 +8,7 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.4', 'Dec 14, 2026', [
+    'Metronome: the gold rings on the beat numbers are gone. The circles just number the beats and light up the one playing.',
     'Metronome pattern: when a bar wraps onto a second line, the row names start that line with its beats, instead of being left at the end of the line above.',
     'Hear tab starts and stops right away, in the middle of a bar, instead of at the next bar. The Use tab and Hear tab switches always show when an exercise has a tab; turning Hear tab on also turns on Use tab, and turning Use tab off silences the tab.',
     'Metronome: rows are now any sound you like, 1 to 8 rows per exercise. There\u2019s no Drum kit or Classic click choice any more: clicks, the built-in kick, snare and hi-hat, the MuseScore drums, your sound folders and your own sounds are all in every row\u2019s list. Add a row with + Row, remove it with \u2715.',

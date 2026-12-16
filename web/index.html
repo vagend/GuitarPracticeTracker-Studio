@@ -54,7 +54,6 @@ h1{font:600 20px/1.2 Georgia,serif;margin:0}
 /* metronome */
 .beatdots{display:flex;gap:8px;margin:14px 0 10px;flex-wrap:wrap}
 .beatdots i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:600 14px/1 system-ui,sans-serif;background:var(--soft);color:var(--mut);border:2px solid var(--line);transition:background .05s}
-.beatdots i.pb{border-color:var(--acc)}
 .beatdots i.now{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
 .grtag{display:none;font:700 13px/1 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#1a1204;background:var(--e3);border-radius:999px;padding:7px 12px}
 #metCard.gr .grtag{display:inline-block}
@@ -2221,7 +2220,7 @@ function renderMet(){
   $('#metTrip').checked=!!UNTRIP[M.sub];$('#metTrip').disabled=base==1;
   syncPat();{const k=patState().kind;$$('#metCard [data-pre]').forEach(b=>b.classList.toggle('on',b.dataset.pre==k))}
   // the gold ring: the beats where the first row plays right on the beat
-  $('#metDots').innerHTML=Array.from({length:M.beats},(_,b)=>'<i class="'+(M.pat.r0&&M.pat.r0[b*M.sub]?'pb':'')+'">'+(b+1)+'</i>').join('');
+  $('#metDots').innerHTML=Array.from({length:M.beats},(_,b)=>'<i>'+(b+1)+'</i>').join('');
   const lab=['1','e','&','a'],tl=['1','trip','let'],CL=['p','s','m'];
   const PB=patBars(),R=VK(M.pat);let h='';for(let gb=0;gb<M.beats*PB;gb++){const b=gb%M.beats;
     if(b==0)h+='<div class="mbarbox">'+(PB>1?'<div class="mbar">Bar '+(gb/M.beats+1)+' of '+PB+'</div>':'')+'<div class="mbeats">';
