@@ -933,9 +933,9 @@ function renderPractice(){
     '<div class="tile"><div class="k">All time</div><div class="v">'+fmtH(total)+' <small>· '+st.days+' days</small></div></div>';
   syncExSel();
   const ex=exById(T.ex),s=exStats(T.ex),m=metricOf(ex);
-  $('#exSub').innerHTML=ex?'<span>'+esc(ex.trainer?ex.technique||'':ex.sub||'')+'</span>'+(ex.trainer?'':(ex.tab?'<label class="sw'+(tabOn(ex)?' on':'')+'" id="swTab" title="On: the tab sets the goal, the tempo ladder length and the metronome’s time signature"><i></i>Use tab</label>'+(tabOn(ex)&&STUDIO_APP?'<label class="sw'+(hearTab(ex)?' on':'')+'" id="swHear" title="Studio plays the tab with the metronome: the selected bars, at the tempo the metronome is playing"><i></i>Hear tab</label>':''):'')+'<label class="sw'+(usesMet(ex)?' on':'')+'" id="swMet" title="Off: Practice timer does not start the Metronome"><i></i>Metronome</label>'):'';
-  const stb=$('#swTab');if(stb)stb.onclick=e=>{e.preventDefault();ex.useTab=!ex.useTab;if(CURVE.on||CURVE.hold)curveCancel();TABPTR=null;save();render();renderMet()};
-  const shr=$('#swHear');if(shr)shr.onclick=e=>{e.preventDefault();setHearTab(ex,!hearTab(ex))};
+  $('#exSub').innerHTML=ex?'<span>'+esc(ex.trainer?ex.technique||'':ex.sub||'')+'</span>'+(ex.trainer?'':(ex.tab?'<label class="sw'+(tabOn(ex)?' on':'')+'" id="swTab" title="On: the tab sets the goal, the tempo ladder length and the metronome’s time signature"><i></i>Use tab</label>'+(STUDIO_APP?'<label class="sw'+(hearTab(ex)?' on':'')+'" id="swHear" title="Studio plays the tab with the metronome: the selected bars, at the tempo the metronome is playing. Turning it on also turns on Use tab"><i></i>Hear tab</label>':''):'')+'<label class="sw'+(usesMet(ex)?' on':'')+'" id="swMet" title="Off: Practice timer does not start the Metronome"><i></i>Metronome</label>'):'';
+  const stb=$('#swTab');if(stb)stb.onclick=e=>{e.preventDefault();ex.useTab=!ex.useTab;if(CURVE.on||CURVE.hold)curveCancel();TABPTR=null;save();if(!ex.useTab&&MET.on&&MET.eng)tabNow(ex);render();renderMet()};
+  const shr=$('#swHear');if(shr)shr.onclick=e=>{e.preventDefault();const on=!hearTab(ex);if(on&&!tabOn(ex)){ex.useTab=true;if(CURVE.on||CURVE.hold)curveCancel();TABPTR=null;renderMet()}setHearTab(ex,on)};
   if(STUDIO_APP&&hearTab(ex))tabNotes(ex);   // read the tab's notes now, so the first bar is ready
   const sm=$('#swMet');if(sm)sm.onclick=e=>{e.preventDefault();ex.metronome=!usesMet(ex);
     if(!ex.metronome){if(CURVE.on||CURVE.hold)curveCancel();if(MET.on&&!metClock(ex))metHalt()}   // off: stop it, not just its sound (unless it's playing the tab)
@@ -1980,9 +1980,15 @@ function playTabBar(B,t0){const ex=exById(T.ex);
     else if(on)(MET.chB||(MET.chB={}))[ch]=0;
     if(tout)MET.ring[k]=[ch,key];else MET.tabOut.push([r(a+Math.max(.03,d*sec*.97)),1,ch,key,0])})}
 function tabVolSend(){if(STUDIO_APP)studioSend({action:'tabVol',v:+(MC().tabVol??.8)})}
-function setHearTab(ex,on){ex.tabSound=on;save();
+function setHearTab(ex,on){ex.tabSound=on;save();if(ex.id==T.ex&&MET.on&&MET.eng)tabNow(ex);
   if(ex.id==T.ex&&!usesMet(ex)){if(MET.on&&!metClock(ex))metHalt();else if(!MET.on&&metClock(ex)&&running())metStart()}   // Metronome off: the clock runs only for the tab
   render();renderMetBtn();if(TABWIN.open)tabSend({type:'sound',on:hearTab(ex),can:tabOn(ex)&&STUDIO_APP,vol:+(MC().tabVol??.8)})}
+function tabNow(ex){MET.tabOut=[];MET.ring={};MET.tabLast=null;MET.tabProg=null;studioSend({action:'tabClear'});
+  if(!hearTab(ex))return;const now=mNow(),cut=now+.03;
+  for(const [B,t] of [[MET.pBar,MET.pBarT],[MET.bar,MET.barT]]){if(!B||t==null)continue;const keep=MET.tabOut.length;playTabBar(B,t);
+    // notes that should have started already are left out; the rest of the bar plays
+    const add=MET.tabOut.splice(keep).filter(e=>e[1]!=0||e[0]>=cut);MET.tabOut.push(...add)}
+  engFlush()}
 // Studio gets its own copy of your sounds (from this page's sample store) to play them itself
 function engSendSample(v,name,buf){const sl=sndSlot(v);if(sl<0)return;MET.sent[v]=name+'|'+sl;studioSend({action:'metSample',v,slot:sl,data:buf?b64FromBytes(new Uint8Array(buf)):''})}
 // the bytes of a sound: a built-in drum (a file next to this page), one of your sounds (the sample store) or a folder file
@@ -2025,7 +2031,7 @@ function metPump(){
   if(!MET.on||(!MET.eng&&!actx))return;const M=MC(),now=mNow(),ahead=MET.eng?.25:.12;
   if(MET.next<now-.2)MET.next=now+.05;
   while(MET.next<now+ahead){
-    if(MET.step==0){if(CURVE.on&&!CURVE.paused)curveBar();else if(CURVE.hold&&CURVE.ex==T.ex)holdBar();MET.bar=tabBarStart();playTabBar(MET.bar,MET.next)   // a new bar (from the tab when it's in use)
+    if(MET.step==0){if(CURVE.on&&!CURVE.paused)curveBar();else if(CURVE.hold&&CURVE.ex==T.ex)holdBar();MET.pBar=MET.bar;MET.pBarT=MET.barT;MET.bar=tabBarStart();MET.barT=MET.next;playTabBar(MET.bar,MET.next)   // a new bar (from the tab when it's in use)
       // which bar of the pattern: with the ladder, the bar of the repeat (a count-in doesn't count); otherwise the next one
       const PB=patBars();MET.pbar=(CURVE.on||CURVE.hold)&&CURVE.ex==T.ex?(CURVE.counting||CURVE.first?0:((CURVE.bar||1)-1)%PB):((MET.pbar??-1)+1)%PB}
     const B=MET.bar,sub=B?B.sub:M.sub,n=(B?B.beats:M.beats)*sub,i=MET.step%n,o=B?B.off:MET.pbar*n,P=B?B.pat:M.pat,pi=B?i:o+i;const dur=60/(metTempo()*(B?B.mult:1))/sub;

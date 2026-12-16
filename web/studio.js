@@ -8,6 +8,7 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.4', 'Dec 14, 2026', [
+    'Hear tab starts and stops right away, in the middle of a bar, instead of at the next bar. The Use tab and Hear tab switches always show when an exercise has a tab; turning Hear tab on also turns on Use tab, and turning Use tab off silences the tab.',
     'Metronome: rows are now any sound you like, 1 to 8 rows per exercise. There\u2019s no Drum kit or Classic click choice any more: clicks, the built-in kick, snare and hi-hat, the MuseScore drums, your sound folders and your own sounds are all in every row\u2019s list. Add a row with + Row, remove it with \u2715.',
     'Metronome: click a row\u2019s name to pick its sound. The picker has a Find box, \u25b6 to listen before you choose, your recently used sounds first, and Add your own sound\u2026 and Add a sound folder\u2026 at the bottom.',
     'Metronome: Click, Basic drums and Backbeat are ready-made patterns you can try without losing your own: Custom brings back this exercise\u2019s own pattern. Tapping a square or changing a row turns what you see into the Custom pattern. Use as my default makes new exercises start with this pattern, and Copy from another exercise\u2026 copies one you already made.',
