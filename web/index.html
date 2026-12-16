@@ -440,8 +440,6 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
         <summary>Sounds &amp; options</summary>
         <div style="margin-top:10px">
           <div id="metVoices"></div>
-          <label class="mx-r mx-out"><span><b>Master</b><small>all metronome sounds</small></span><input type="range" id="metMaster" min="0" max="1" step="0.05"><i></i></label>
-          <label class="mx-r" id="tabVolRow" hidden><span><b>Tab playback</b></span><input type="range" id="tabVol" min="0" max="1.5" step="0.05"><i></i></label>
           <div id="metExtra"></div>
           <input type="file" id="metFile" accept="audio/*,.wav,.aif,.aiff,.mp3,.m4a,.ogg,.flac" hidden>
           <details id="cvSec" style="margin-top:12px">
@@ -2237,10 +2235,10 @@ function renderMet(){
   engSyncSamples();
   // keyboard (Enter/Space) still toggles one cell; mouse/touch use the drag painter below
   $$('#metGrid .mc').forEach(c=>c.onclick=e=>{if(e.detail!==0)return;const v=c.dataset.v,i=+c.dataset.i;M.pat[v][i]=!M.pat[v][i];c.classList.toggle('on',M.pat[v][i]);keepCustom();renderMet()});
-  $('#metMaster').value=M.master;$('#tabVolRow').hidden=!STUDIO_APP;$('#tabVol').value=M.tabVol??.8;
+  
   // Sounds & options. Mix: the sounds this exercise plays, each with its volume and ▶
   const mix=[...new Set(PROWS)];
-  $('#metVoices').innerHTML='<div class="mk-sec">Mix<small>The sounds this exercise’s metronome plays. Each sound has one volume everywhere it’s used.</small></div>'+
+  $('#metVoices').innerHTML='<div class="mk-sec">Mix<small>The sounds this exercise’s metronome plays. Each sound has one volume everywhere it’s used. The metronome’s overall volume and the tab’s are in the Mixer at the top.</small></div>'+
     mix.map(id=>'<div class="mx-r"><span title="'+esc(sndTitle(id))+'">'+esc(sndName(id))+(chokeOf(id)?'<small>hi-hat</small>':'')+'</span>'+
       '<input type="range" min="0" max="1" step="0.05" value="'+sndVol(id)+'" data-id="'+esc(id)+'" class="xvol" aria-label="'+esc(sndName(id))+' volume">'+
       '<button data-id="'+esc(id)+'" class="xtest" title="Hear it">▶</button></div>').join('');
@@ -2368,7 +2366,7 @@ $('#curveStay').onclick=()=>{CURVE.stay=!CURVE.stay;curveInfo()};
 $('#curveRepReady').onchange=e=>{const ex=exById(T.ex);if(!ex)return;ex.repReady=+e.target.value;save();if(CURVE.on)CURVE.repReady=ex.repReady;ladApply();renderCurve()};
 $('#curveBars').oninput=e=>{const ex=exById(T.ex),v=Math.round(num(e.target.value)||0);if(ex&&v>0){ex.curveBars=Math.min(64,v);save();if(CURVE.on)CURVE.bars=ex.curveBars}};
 $('#curveBars').onchange=e=>{const ex=exById(T.ex),v=Math.round(num(e.target.value)||0);if(ex&&v>0){ex.curveBars=Math.min(64,v);save();if(CURVE.on)CURVE.bars=ex.curveBars}renderCurve()};
-$('#metMaster').oninput=e=>mixSet('met',e.target.value);
+
 // ---- Mixer (top bar): one place for every level. The same settings as Metronome > Sounds & options
 // (metronome and tab) and Settings (chime); the guitar level is Studio's, after your plugin.
 const MIX=[['met','Metronome',1],['guitar','Guitar',2],['tab','Tab',1.5],['chime','Chime',1]];
@@ -2376,7 +2374,7 @@ function mixGet(k){const M=MC();return+(k=='met'?M.master:k=='tab'?(M.tabVol??.8
 function mixSet(k,v){const mx=(MIX.find(x=>x[0]==k)||[])[2]||1;v=Math.max(0,Math.min(mx,+v||0));const M=MC();
   if(k=='met')M.master=v;else if(k=='tab'){M.tabVol=v;tabVolSend();const ex=exById(T.ex);if(TABWIN.open&&ex)tabSend({type:'sound',on:hearTab(ex),vol:v})}
   else if(k=='guitar'){D.settings.guitarVol=v;guitarVolSend()}else D.settings.chimeVol=v;
-  save();const ids={met:'#metMaster',tab:'#tabVol',chime:'#stVol'};if(ids[k]&&document.activeElement!==$(ids[k]))$(ids[k]).value=v;renderMix()}
+  save();const ids={chime:'#stVol'};if(ids[k]&&document.activeElement!==$(ids[k]))$(ids[k]).value=v;renderMix()}
 function guitarVolSend(){if(STUDIO_APP)studioSend({action:'guitarVol',v:mixGet('guitar')})}
 function renderMix(){const p=$('#mixPop');if(!p)return;
   p.querySelectorAll('input[data-k]').forEach(i=>{const v=mixGet(i.dataset.k);if(document.activeElement!==i)i.value=v;i.nextElementSibling.textContent=Math.round(v*100)+'%'})}
@@ -2389,7 +2387,7 @@ $('#mixBtn').onclick=e=>{e.stopPropagation();if($('#mixPop')){mixClose();return}
   $('#mixBtn').classList.toggle('on',true);$('#mixBtn').setAttribute('aria-expanded','true');renderMix()};
 document.addEventListener('click',mixClose);
 addEventListener('keydown',e=>{if(e.key=='Escape')mixClose()});
-$('#tabVol').oninput=e=>mixSet('tab',e.target.value);
+
 $('#metTap').onclick=()=>{const t=performance.now();MET.taps=MET.taps.filter(x=>t-x<2500);MET.taps.push(t);
   if(MET.taps.length>=2){const ts=MET.taps.slice(-5),iv=(ts[ts.length-1]-ts[0])/(ts.length-1);$('#bpm').value=Math.round(60000/iv);$('#bpm').oninput()}};
 // the metronome takes the exercise's beats per bar and division when you pick it
