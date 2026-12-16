@@ -7,7 +7,7 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
-  ['0.9.4', 'Dec 14, 2026', [
+  ['0.9.4', 'Dec 16, 2026', [
     'Hear tab plays the whole band: bass, drums and the tab\u2019s other tracks, with the MuseScore sounds, out your interface in time with the metronome. The track you\u2019re viewing (your part) starts off so you can play it yourself. Choose which tracks play, and their volumes, with Tracks in the tab window. While the tab\u2019s drums play, the metronome keeps quiet, except the count-in.',
     'Metronome: the gold rings on the beat numbers are gone. The circles just number the beats and light up the one playing.',
     'Metronome pattern: when a bar wraps onto a second line, the row names start that line with its beats, instead of being left at the end of the line above.',
