@@ -424,15 +424,16 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
         <div class="mgrid" id="metGrid"></div>
       </div>
       <div class="row" style="margin-top:10px">
-        <span class="sub">Start from:</span>
+        <span class="sub">Patterns:</span>
         <button class="chip" data-pre="click" title="High click on beat 1, Click on the other beats">Click</button>
         <button class="chip" data-pre="drums" title="Kick on 1, snare on 2 and 4, hi-hat on the beats">Basic drums</button>
         <button class="chip" data-pre="backbeat" title="Kick on 1 and 3, snare on 2 and 4, hi-hat on every division">Backbeat</button>
-        <button class="chip" data-pre="clear" title="Take every hit out (the rows stay)">Clear</button>
+        <button class="chip" data-pre="custom" title="This exercise’s own pattern. Trying Click, Basic drums or Backbeat doesn’t change it">Custom</button>
+        <button class="chip" data-pre="clear" title="Take every hit out of the Custom pattern (the rows stay)">Clear</button>
         <button id="metAddRow" class="chip" title="Add a row; then click its name to pick its sound">+ Row</button>
       </div>
       <div class="row" style="margin-top:8px"><button class="chip" id="metDefault" title="New exercises start with this pattern">Use as my default</button><button class="chip" id="metCopy">Copy from another exercise…</button></div>
-      <p class="sub" style="margin:8px 0 0">Tap the squares to turn sounds on and off. Click a row’s name to pick its sound; ✕ removes the row.</p>
+      <p class="sub" style="margin:8px 0 0">Tap the squares to turn sounds on and off; your changes become this exercise’s Custom pattern. Click a row’s name to pick its sound; ✕ removes the row.</p>
       </details>
       <details id="metMore" style="margin-top:12px">
         <summary>Sounds &amp; options</summary>
@@ -1829,7 +1830,8 @@ function setMeter(beats,sub){const M=MC();if(beats==M.beats&&sub==M.sub)return;c
 // Each exercise has its own pattern: rows of sounds and their hits. A new exercise starts with your default
 // (Use as my default) or Click.
 function patState(){const ex=exById(T.ex),M=MC(),o=ex&&!ex.trainer?ex:M,key=o===M?'patState':'metPat';
-  if(!o[key])o[key]=M.defPat?{kind:'custom',custom:clone(M.defPat)}:{kind:'click'};return o[key]}
+  if(!o[key])o[key]=M.defPat?{kind:'custom',custom:clone(M.defPat)}:{kind:'click',p2:true};return o[key]}
+const PRESETS=new Set(['click','drums','backbeat']),isPreset=st=>!!(st.p2&&PRESETS.has(st.kind));
 // old pattern kinds (Basic, Backbeat, Clear, the old three-row Custom) and the Start from ones become rows
 function convertPat(st,PB){const M=MC(),ex=exById(T.ex),own=ex&&!ex.trainer,B=(own&&ex.beats)||M.beats,U=(own&&subFromText(ex.sub))||M.sub;let c;
   if(st.kind=='custom'&&st.custom&&st.custom.p&&!st.custom.r0)c=fromLegacy(st.custom);
@@ -1838,20 +1840,21 @@ function convertPat(st,PB){const M=MC(),ex=exById(T.ex),own=ex&&!ex.trainer,B=(o
     for(let k=0;k<PB;k++)for(const v of ['p','s','m'])t[v]=t[v].concat(one[v]);return t})()));
   st.kind='custom';st.custom=toFine(c);save()}
 function syncPat(){const M=MC(),st=patState(),PB=patBars(),n=M.beats*M.sub*PB;
+  if(isPreset(st)){const c=presetPat(st.kind,M.beats,M.sub,PB);PROWS=c.rows.slice();M.pat={};VK(c).forEach(v=>M.pat[v]=c[v].slice());return}
   if(st.kind!='custom'||!st.custom||!st.custom.rows||!st.custom.rows.length||(st.custom.p&&!st.custom.r0))convertPat(st,PB);
   const c=st.custom,cb=c.bars||1;PROWS=c.rows.slice(0,MAXROWS);
   const v=customView(c,M.sub);M.pat=c.beats==M.beats&&cb==PB?v:resizePattern(v,c.beats,M.sub,M.beats,M.sub,cb,PB);
   PROWS.forEach((_,k)=>{const a=M.pat['r'+k];if(!a||a.length!=n)M.pat['r'+k]=Array(n).fill(false)});
   for(const v of VK(M.pat))if(+v.slice(1)>=PROWS.length)delete M.pat[v]}
 // your edits go into the stored pattern: the squares on screen replace their steps; finer steps you can't see stay
-function keepCustom(){const M=MC(),st=patState(),PB=patBars(),o=st.custom,ob=o&&(o.bars||1),n=M.beats*FINE*PB;
+function keepCustom(){const M=MC(),st=patState(),PB=patBars(),o=isPreset(st)?null:st.custom,ob=o&&(o.bars||1),n=M.beats*FINE*PB;
   const same=o&&!o.p&&o.beats==M.beats&&ob==PB&&o.sub==FINE,c=same?clone(o):{beats:M.beats,sub:FINE,bars:PB};
   c.rows=PROWS.slice();const step=FINE/M.sub;
   for(const v of VK(M.pat)){if(!c[v]||c[v].length!=n)c[v]=Array(n).fill(false);M.pat[v].forEach((on,i)=>{c[v][Math.floor(i/M.sub)*FINE+(i%M.sub)*step]=!!on})}
   for(const v of VK(c))if(+v.slice(1)>=c.rows.length)delete c[v];
   st.kind='custom';st.custom=c;save()}
 // is there a stored hit between this square and the next (a finer division than the one on screen)?
-function finerHits(v,i){const M=MC(),c=patState().custom;if(!c||c.sub!=FINE||c.beats!=M.beats||(c.bars||1)!=patBars()||!c[v])return false;
+function finerHits(v,i){const M=MC(),st=patState(),c=st.custom;if(isPreset(st)||!c||c.sub!=FINE||c.beats!=M.beats||(c.bars||1)!=patBars()||!c[v])return false;
   const step=FINE/M.sub,t=Math.floor(i/M.sub)*FINE+(i%M.sub)*step;for(let j=t+1;j<t+step;j++)if(c[v][j])return true;return false}
 function recentSnd(id){const M=MC();M.recent=[id,...(M.recent||[]).filter(x=>x!=id)].slice(0,6)}
 function addRow(id){const M=MC();if(PROWS.length>=MAXROWS)return;const k=PROWS.length;PROWS.push(id);recentSnd(id);
@@ -1863,8 +1866,9 @@ async function removeRow(k){const M=MC(),a=M.pat['r'+k];if(PROWS.length<=1)retur
   for(let j=k;j<MAXROWS;j++){if(c['r'+(j+1)])c['r'+j]=c['r'+(j+1)];else delete c['r'+j]}save();renderMet()}
 // Start from: Click, Basic drums, Backbeat fill in the rows; Clear takes every hit out (the rows stay)
 function applyPreset(kind){const M=MC(),st=patState();
-  if(kind=='clear'){keepCustom();const c=st.custom;for(const v of VK(c))c[v]=c[v].map(()=>false)}
-  else{st.kind='custom';st.custom=toFine(presetPat(kind,M.beats,M.sub,patBars()))}
+  if(kind=='clear'){if(isPreset(st)&&st.custom&&st.custom.rows){st.kind='custom';delete st.p2;syncPat()}keepCustom();const c=st.custom;for(const v of VK(c))c[v]=c[v].map(()=>false)}
+  else if(kind=='custom'){if(isPreset(st)){st.kind='custom';delete st.p2;if(!st.custom||!st.custom.rows)keepCustom()}}
+  else{st.kind=kind;st.p2=true}
   save();renderMet();engSyncSamples()}
 // a row that's added gets a sound the pattern isn't using yet
 function newRowSound(){return['dk','ds','dh','crash','ride','hhopen','bell','splash','cm','cl'].find(id=>!PROWS.includes(id))||'crash'}
@@ -2207,7 +2211,7 @@ function renderMet(){
   $('#metBeats').innerHTML=Array.from({length:12},(_,i)=>'<option'+(i+1==M.beats?' selected':'')+'>'+(i+1)+'</option>').join('');
   const base=UNTRIP[M.sub]||M.sub;$('#metSub').innerHTML=SUBS_M.map(([v,n])=>'<option value="'+v+'"'+(v==base?' selected':'')+'>'+n+'</option>').join('');
   $('#metTrip').checked=!!UNTRIP[M.sub];$('#metTrip').disabled=base==1;
-  syncPat();
+  syncPat();{const k=patState().kind;$$('#metCard [data-pre]').forEach(b=>b.classList.toggle('on',b.dataset.pre==k))}
   // the gold ring: the beats where the first row plays right on the beat
   $('#metDots').innerHTML=Array.from({length:M.beats},(_,b)=>'<i class="'+(M.pat.r0&&M.pat.r0[b*M.sub]?'pb':'')+'">'+(b+1)+'</i>').join('');
   const lab=['1','e','&','a'],tl=['1','trip','let'],CL=['p','s','m'];
@@ -2293,7 +2297,7 @@ function copyPatDialog(){const cur=T.ex,list=D.exercises.filter(e=>!e.trainer&&!
   d.innerHTML='<h2>Copy a pattern</h2><p style="margin:0 0 10px">This exercise’s pattern becomes a copy of the one you pick: its rows, sounds and hits.</p><select style="width:100%">'+list.map(e=>'<option value="'+e.id+'">'+esc(e.name)+'</option>').join('')+'</select>'+
     '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:18px"><button value="cancel">Cancel</button><button value="ok" class="pri">Copy</button></div>';
   d.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.value=='ok'){const src=exById(+d.querySelector('select').value),st=patState();
-      if(src){const s=src.metPat;st.kind=s.kind;st.custom=s.custom?clone(s.custom):undefined;save();renderMet();engSyncSamples();toast('Copied the pattern of “'+src.name+'”')}}d.close()});
+      if(src){const s=src.metPat;st.kind=s.kind;st.custom=s.custom?clone(s.custom):undefined;if(s.p2)st.p2=true;else delete st.p2;save();renderMet();engSyncSamples();toast('Copied the pattern of “'+src.name+'”')}}d.close()});
   d.addEventListener('close',()=>d.remove());document.body.appendChild(d);d.showModal()}
 // beats and division belong to the exercise (Edit exercise shows the same settings)
 function meterToEx(){const ex=exById(T.ex),M=MC();if(!ex||ex.trainer)return;ex.beats=M.beats;ex.sub=SUBTXT[M.sub]||ex.sub;save();renderPractice()}
