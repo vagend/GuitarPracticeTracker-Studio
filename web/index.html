@@ -66,6 +66,7 @@ h1{font:600 20px/1.2 Georgia,serif;margin:0}
 .vlab:hover{border-color:var(--line)}.vlab:focus{border-color:var(--acc);outline:none;background:var(--card)}
 .mgrid{display:flex;flex-wrap:wrap;gap:10px 22px;min-width:0;touch-action:none;user-select:none;-webkit-user-select:none}
 .mbarbox{display:flex;flex-direction:column;gap:4px;min-width:0}.mbeats{display:flex;flex-wrap:wrap;gap:8px}
+.mbrk{flex-basis:100%;height:0;margin-top:-8px}
 .mbar{font:600 12px/1 system-ui,sans-serif;color:var(--mut);margin-top:2px}
 .mbeat{display:grid;grid-template-columns:repeat(var(--n),24px);grid-template-rows:16px repeat(var(--r,3),24px);gap:4px;padding:5px;border-radius:9px;background:var(--soft)}
 .mc{position:relative}.mc.fine::after{content:'••';position:absolute;left:0;right:0;bottom:1px;font:700 8px/8px system-ui;letter-spacing:1px;color:var(--acc);text-align:center}.mc.fine.on::after{color:var(--accfg,#1a1205)}
@@ -1795,12 +1796,15 @@ function toFine(o){if(o.sub==FINE)return clone(o);const c={beats:o.beats,sub:FIN
   for(const v of VK(o)){const a=Array(n*FINE).fill(false);(o[v]||[]).forEach((on,i)=>{if(on)a[Math.floor(i/o.sub)*FINE+(i%o.sub)*(FINE/o.sub)]=true});c[v]=a}return c}
 // The sound names go at the start of every line of squares: with several bars, or when the squares wrap, each line
 // gets its own. Click a name to pick the row's sound; the ✕ removes the row.
-function gridLabels(){const g=$('#metGrid');if(!g)return;g.querySelectorAll('.mlab').forEach(x=>x.remove());
+function gridLabels(){const g=$('#metGrid');if(!g)return;g.querySelectorAll('.mlab,.mbrk').forEach(x=>x.remove());
   const lab='<span>&nbsp;</span>'+PROWS.map((id,k)=>'<span title="'+esc(sndTitle(id))+' (click to change the sound)"><button class="xsnd" data-k="'+k+'" aria-label="Row '+(k+1)+': '+esc(sndName(id))+'. Change its sound">'+esc(sndName(id))+'<i>⌄</i></button>'+
     (PROWS.length>1?'<button class="xdel" data-k="'+k+'" title="Remove this row" aria-label="Remove the '+esc(sndName(id))+' row">✕</button>':'')+'</span>').join('');let top=null;
   // bars sit side by side when there's room: a line starts wherever a beat is lower than the one before it
   for(const b of g.querySelectorAll('.mbeat')){const t=b.getBoundingClientRect().top;
-    if(top==null||t>top+2){const l=document.createElement('div');l.className='mlab';l.style.setProperty('--r',PROWS.length);l.innerHTML=lab;b.parentNode.insertBefore(l,b)}
+    if(top==null||t>top+2){const l=document.createElement('div');l.className='mlab';l.style.setProperty('--r',PROWS.length);l.innerHTML=lab;
+      // a new line inside a bar: break the line first, so the names go with the beat and not at the end of the line above
+      if(top!=null&&b.previousElementSibling){const br=document.createElement('i');br.className='mbrk';b.parentNode.insertBefore(br,b)}
+      b.parentNode.insertBefore(l,b)}
     top=b.getBoundingClientRect().top}
   gridLabels.w=g.clientWidth}
 if(window.ResizeObserver)new ResizeObserver(()=>{const g=$('#metGrid');if(g&&g.clientWidth!==gridLabels.w)gridLabels()}).observe(document.getElementById('metGrid'));
