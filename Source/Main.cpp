@@ -492,6 +492,9 @@ private:
         else if (action == "inputMute") engine.setInputOn (! (bool) msg.getProperty ("on", false));
         else if (action == "listen") { listening = (bool) msg.getProperty ("on", false); engine.setTapOn (listening); }
         else if (action == "unload") { editorWindow.reset(); engine.removePlugin(); message = {}; clearExercisePlugin(); }
+        else if (action == "setDefaultPlugin")   setDefaultPlugin();
+        else if (action == "clearDefaultPlugin") clearDefaultPlugin();
+        else if (action == "ownPlugin")          { usingDefault = false; storeCurrentExercisePlugin(); }
         else if (action == "exercise") switchExercise (msg.getProperty ("id", {}).toString());
         else if (action == "list")   sendPluginList();
         else if (action == "checkUpdate") checkForUpdate (true);
@@ -579,17 +582,59 @@ private:
         entry->setProperty ("plugin", engine.getPluginId());
         entry->setProperty ("name", engine.getPluginName());
         entry->setProperty ("state", engine.getPluginState().toBase64Encoding());
-        obj->setProperty (currentExercise, juce::var (entry));
+        // an exercise using the default plugin: changing its settings changes the default's
+        obj->setProperty (usingDefault ? juce::Identifier (defaultKey) : juce::Identifier (currentExercise), juce::var (entry));
         saveExercisePlugins();
+    }
+
+    //==========================================================================
+    // The default plugin: what an exercise with no plugin of its own uses. "Remove plugin" on an exercise
+    // gives it "none" (your raw guitar), so it doesn't get the default.
+    static constexpr const char* defaultKey = "_default";
+
+    void setDefaultPlugin()
+    {
+        auto* obj = exercisePlugins.getDynamicObject();
+        if (obj == nullptr || engine.getPlugin() == nullptr || loadingFor.isNotEmpty())
+            return;
+        auto* entry = new juce::DynamicObject();
+        entry->setProperty ("plugin", engine.getPluginId());
+        entry->setProperty ("name", engine.getPluginName());
+        entry->setProperty ("state", engine.getPluginState().toBase64Encoding());
+        obj->setProperty (defaultKey, juce::var (entry));
+        // this exercise keeps its own copy unless it had none
+        if (! obj->hasProperty (currentExercise))
+            usingDefault = true;
+        saveExercisePlugins();
+        message = engine.getPluginName() + " is now the default plugin";
+    }
+
+    void clearDefaultPlugin()
+    {
+        auto* obj = exercisePlugins.getDynamicObject();
+        if (obj == nullptr)
+            return;
+        obj->removeProperty (defaultKey);
+        saveExercisePlugins();
+        if (usingDefault)
+        {
+            usingDefault = false;
+            editorWindow.reset();
+            engine.removePlugin();
+        }
+        message = {};
     }
 
     void clearExercisePlugin()
     {
         if (auto* obj = exercisePlugins.getDynamicObject(); obj != nullptr && currentExercise.isNotEmpty())
         {
-            obj->removeProperty (currentExercise);
+            auto* none = new juce::DynamicObject();
+            none->setProperty ("none", true);
+            obj->setProperty (currentExercise, juce::var (none));   // raw guitar, not the default
             saveExercisePlugins();
         }
+        usingDefault = false;
     }
 
     // Routines (web/index.html): sharing a routine sends its exercises' plugins and settings along,
@@ -601,8 +646,10 @@ private:
         if (auto* arr = ids.getArray())
             for (const auto& id : *arr)
             {
-                const auto entry = exercisePlugins.getProperty (id.toString(), {});
-                if (entry.isObject())
+                auto entry = exercisePlugins.getProperty (id.toString(), {});
+                if (! entry.isObject())
+                    entry = exercisePlugins.getProperty (defaultKey, {});
+                if (entry.isObject() && entry.getProperty ("plugin", {}).toString().isNotEmpty())
                     out->setProperty (id.toString(), entry);
             }
         auto* o = new juce::DynamicObject();
@@ -672,7 +719,10 @@ private:
             }
         }
 
-        const auto entry = exercisePlugins.getProperty (exId, {});
+        auto entry = exercisePlugins.getProperty (exId, {});
+        usingDefault = ! entry.isObject() && exId.isNotEmpty() && exercisePlugins.getProperty (defaultKey, {}).isObject();
+        if (usingDefault)
+            entry = exercisePlugins.getProperty (defaultKey, {});
         const auto pluginId = entry.getProperty ("plugin", {}).toString();
         juce::MemoryBlock state;
         state.fromBase64Encoding (entry.getProperty ("state", {}).toString());
@@ -779,6 +829,8 @@ private:
         obj->setProperty ("autoUpdate", settings.getBoolValue ("autoUpdateCheck", true));
         obj->setProperty ("inputMuted", ! engine.isInputOn());
         obj->setProperty ("tabEditor", tabEditorName());
+        obj->setProperty ("isDefault", usingDefault);
+        obj->setProperty ("defaultPlugin", exercisePlugins.getProperty (defaultKey, {}).getProperty ("name", {}));
         web->emitEventIfBrowserIsVisible ("studioStatus", juce::var (obj));
     }
 
@@ -1067,6 +1119,7 @@ private:
 
     void loadPlugin (const juce::PluginDescription& pd)
     {
+        usingDefault = false;   // a plugin you pick is this exercise's own
         editorWindow.reset(); // the old plugin's window must close before the plugin goes away
         message = "Loading " + pd.name + "...";
         sendStatus();
@@ -1126,6 +1179,7 @@ private:
     juce::File appData;
     juce::String message;
     juce::String currentExercise, loadingFor;
+    bool usingDefault = false;   // the current exercise has no plugin of its own and uses the default
     juce::var exercisePlugins;
     bool sentFirstStatus = false;
     bool listening = false;

@@ -8,6 +8,7 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.7', 'Dec 17, 2026', [
+    'Default plugin: load a plugin on an exercise, click \u25be and choose \u201cMake default\u201d. Exercises without a plugin of their own use it, with its settings; changing its settings on one of them changes the default. \u201cKeep for this exercise only\u201d gives an exercise its own copy, and \u201cNo plugin for this exercise\u201d keeps it raw. Settings \u203a Audio shows the default and can clear it.',
     'Exercise folder: your own metronome sounds go along with the exercises (5 MB each at most), so a pattern doesn\u2019t show missing sounds in the other app; it adds the sound to your sounds there. Sounds from your sound folders work too: the other app adds that sound folder.'
   ]],
   ['0.9.6', 'Dec 17, 2026', [
@@ -257,9 +258,9 @@ window.STUDIO_CHANGES = [
 
   function renderSlot() {
     var main = el('fxMain'); if (!main) return;
-    main.textContent = st.plugin || 'Empty';
+    main.textContent = st.plugin ? st.plugin + (st.isDefault ? ' (default)' : '') : 'Empty';
     main.classList.toggle('empty', !st.plugin);
-    main.title = st.plugin ? 'Open ' + st.plugin : 'Pick a VST effect for this exercise';
+    main.title = st.plugin ? 'Open ' + st.plugin + (st.isDefault ? ' (the default plugin: this exercise has none of its own, and changing its settings changes the default)' : '') : 'Pick a VST effect for this exercise';
     var nm = el('navMute');
     if (nm) {
       nm.classList.toggle('on', !!st.inputMuted);
@@ -338,6 +339,28 @@ window.STUDIO_CHANGES = [
   // ---- picker ----
   var pick = { open: false, items: [], idx: 0 };
 
+  // the picker's buttons: make this plugin (with its settings) the default for exercises without one of their
+  // own; keep the default's settings for this exercise only; remove the plugin from this exercise
+  function renderFoot() {
+    var b = el('fxBtns'); if (!b) return;
+    var h = '';
+    if (st.plugin && st.isDefault) h += '<button id="fxOwn" title="This exercise uses the default plugin. Keep it with its settings for this exercise only, so changing them here doesn\u2019t change the default.">Keep for this exercise only</button>';
+    if (st.plugin && !st.isDefault) h += '<button id="fxDef" title="Exercises without a plugin of their own use this plugin, with these settings">Make default</button>';
+    h += '<button id="fxRemove"' + (st.plugin ? '' : ' disabled') + '>' + (st.isDefault ? 'No plugin for this exercise' : 'Remove plugin') + '</button>';
+    b.innerHTML = h;
+    el('fxRemove').onclick = function () { send('unload'); closePicker(); };
+    if (el('fxOwn')) el('fxOwn').onclick = function () { send('ownPlugin'); closePicker(); };
+    if (el('fxDef')) el('fxDef').onclick = function () { send('setDefaultPlugin'); closePicker(); };
+  }
+  // Settings > Audio: the default plugin
+  function renderDefault() {
+    var d = el('stDefPlug'); if (!d) return;
+    d.innerHTML = st.defaultPlugin
+      ? 'Default plugin: <b></b> <button id="stDefClear" style="margin-left:8px">Clear</button>'
+      : 'Default plugin: none. Load a plugin on an exercise, click \u25be and choose \u201cMake default\u201d.';
+    if (st.defaultPlugin) { d.querySelector('b').textContent = st.defaultPlugin; el('stDefClear').onclick = function () { send('clearDefaultPlugin'); }; }
+  }
+
   function openPicker() {
     if (pick.open) return closePicker();
     pick.open = true;
@@ -346,10 +369,9 @@ window.STUDIO_CHANGES = [
     pop.innerHTML = '<input type="search" id="fxSearch" placeholder="Search plugins…" autocomplete="off">' +
       '<div class="fxlist" id="fxList"></div>' +
       '<div class="fxfoot"><span>↑↓ to move · Enter to load · Esc to close</span>' +
-      '<button id="fxRemove">Remove plugin</button></div>';
+      '<span id="fxBtns" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"></span></div>';
     el('fxRow').appendChild(pop);
-    el('fxRemove').disabled = !st.plugin;
-    el('fxRemove').onclick = function () { send('unload'); closePicker(); };
+    renderFoot();
     var q = el('fxSearch');
     q.oninput = function () { pick.idx = 0; renderList(); };
     q.onkeydown = function (e) {
@@ -466,6 +488,7 @@ window.STUDIO_CHANGES = [
         '<div class="row" style="gap:8px;flex-wrap:wrap"><button id="stAudio">Audio interface…</button>' +
         '<button id="stScan">Scan for plugins…</button></div>' +
         '<p class="sub" id="stDev" style="margin:10px 0 0"></p>' +
+        '<p class="sub" id="stDefPlug" style="margin:8px 0 0" title="Exercises without a plugin of their own use the default plugin"></p>' +
         '<div class="row" style="gap:10px;align-items:center;margin-top:8px"><span class="sub">Input level</span>' +
         '<span class="fxmeter" style="max-width:260px" title="Input level"><i id="fxLvl"></i></span></div>';
       audio.parentNode.insertBefore(card, audio);
@@ -499,13 +522,16 @@ window.STUDIO_CHANGES = [
       el('pvAuto').onchange = function (e) { st.autoUpdate = e.target.checked; send('autoUpdate', { on: e.target.checked }); };
       el('stAudio').onclick = function () { send('audio'); };
       el('stScan').onclick = function () { send('scan'); };
+      renderDefault();
       el('stUpdBtn').onclick = function () { if (upd.state === 'available') showUpdateDialog(false); else send('checkUpdate'); };
       el('stUpdNew').onclick = function () { showUpdateDialog(true); };
     }
 
     if (backend) {
       backend.addEventListener('studioStatus', function (s) {
-        st = { plugin: s.plugin || '', muted: !!s.muted, inputMuted: !!s.inputMuted, message: s.message || '', device: s.device || '', build: +s.build || 0, autoUpdate: s.autoUpdate !== false };
+        st = { plugin: s.plugin || '', muted: !!s.muted, inputMuted: !!s.inputMuted, message: s.message || '', device: s.device || '', build: +s.build || 0, autoUpdate: s.autoUpdate !== false,
+               isDefault: !!s.isDefault, defaultPlugin: s.defaultPlugin || '' };
+        renderDefault();
         renderUpdate();
         renderSlot();
         // the test app shows it's the test app, and which build, next to the version
@@ -521,7 +547,7 @@ window.STUDIO_CHANGES = [
           if (st.build) showTag(); else askBuiltHere(showTag);
         }
         studioMuteListeners.forEach(function (f) { try { f(st.muted); } catch (e) {} });
-        if (pick.open) { el('fxRemove').disabled = !st.plugin; renderList(); }
+        if (pick.open) { renderFoot(); renderList(); }
       });
       backend.addEventListener('studioPlugins', function (p) {
         plugins = p.plugins || []; recent = p.recent || [];
