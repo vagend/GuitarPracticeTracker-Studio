@@ -8,6 +8,7 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.6', 'Dec 17, 2026', [
+    'Exercise folder (Settings): keep your exercises and routines as files in a folder you choose. Point the Test app and the regular app at the same folder and they share them; a change in one shows up in the other within a few seconds. When you choose the folder, Studio asks whether to move the exercises you already have into it. Your practice log stays in each app.',
     'Chunking: hold S and drag across notes in the tab window to loop just that chunk. It loops in whole beats (from the beat your first note is in to the end of the beat your last note ends in), so the click stays steady, and only the notes you picked play. The label shows the chunk, the notes and how many beats it loops. The tempo ladder works on a chunk like on bars; its count-in is one full bar, then the chunk starts right away.',
     'Hold S and click a bar to select that bar; drag from the first note of a bar to the last note of a bar to select whole bars.',
   ]],

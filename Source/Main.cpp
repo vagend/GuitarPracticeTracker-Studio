@@ -523,6 +523,10 @@ private:
         else if (action == "pickFolder") { pickSoundFolder (msg); return; }
         else if (action == "listFolder") { listSoundFolder (msg.getProperty ("path", {}).toString(), {}); return; }
         else if (action == "soundFile") { readSoundFile (msg); return; }
+        else if (action == "exFolderPick")   { pickExerciseFolder(); return; }
+        else if (action == "exFolderRead")   { readExerciseFolder (msg); return; }
+        else if (action == "exFolderWrite")  { writeExerciseFile (msg); return; }
+        else if (action == "exFolderDelete") { deleteExerciseFile (msg); return; }
         else if (action == "showData") appData.revealToUser();
         else if (action == "openSource") juce::URL ("https://github.com/vagend/GuitarPracticeTracker-Studio").launchInDefaultBrowser();
         else if (action == "autoUpdate") { settings.setValue ("autoUpdateCheck", (bool) msg.getProperty ("on", true)); settings.saveIfNeeded(); }
@@ -1278,6 +1282,106 @@ private:
             o->setProperty ("error", error);
             web->emitEventIfBrowserIsVisible ("studioMet", juce::var (o));
         }
+    }
+
+    //==========================================================================
+    // Your exercise folder: each exercise and routine is a .json file in a folder you choose, so the Test app
+    // and the regular app (pointed at the same folder) share them. The page decides what goes in the files;
+    // Studio only lists, reads, writes and deletes them. Answers go back as "studioExFolder" events.
+    void pickExerciseFolder()
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Choose your exercise folder",
+                      juce::File::getSpecialLocation (juce::File::userDocumentsDirectory));
+        const juce::Component::SafePointer<MainComponent> self (this);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                              [self] (const juce::FileChooser& fc)
+        {
+            if (self == nullptr) return;
+            const auto dir = fc.getResult();
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("cmd", "pick");
+            if (dir == juce::File() || ! dir.isDirectory()) o->setProperty ("cancel", true);
+            else                                            o->setProperty ("path", dir.getFullPathName());
+            self->web->emitEventIfBrowserIsVisible ("studioExFolder", juce::var (o));
+        });
+    }
+
+    // a file name the page sent: a plain "something.json" directly in the folder, nothing else
+    static juce::File exerciseFile (const juce::var& msg)
+    {
+        const juce::File dir (msg.getProperty ("path", {}).toString());
+        const auto name = msg.getProperty ("name", {}).toString();
+        if (! juce::File::isAbsolutePath (dir.getFullPathName()) || ! dir.isDirectory()
+            || name.isEmpty() || name.containsAnyOf ("/\\:") || name.startsWithChar ('.')
+            || ! name.endsWithIgnoreCase (".json"))
+            return {};
+        const auto f = dir.getChildFile (name);
+        return f.getParentDirectory() == dir ? f : juce::File();
+    }
+
+    // { path, known: { name: modified time } } -> { cmd:"read", path, files: [{ name, mod, text? }] } or { error }.
+    // Only files whose modified time changed come with their text, so the page can check often.
+    void readExerciseFolder (const juce::var& msg)
+    {
+        const auto path = msg.getProperty ("path", {}).toString();
+        const auto known = msg.getProperty ("known", {});
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("cmd", "read");
+        o->setProperty ("path", path);
+        const juce::File dir (path);
+        if (path.isEmpty() || ! juce::File::isAbsolutePath (path) || ! dir.isDirectory())
+            o->setProperty ("error", "missing");
+        else
+        {
+            juce::Array<juce::var> files;
+            for (const auto& entry : juce::RangedDirectoryIterator (dir, false, "*.json", juce::File::findFiles))
+            {
+                const auto& f = entry.getFile();
+                if (f.isHidden() || f.getFileName().startsWithChar ('.') || f.getSize() > 200 * 1024 * 1024)
+                    continue;
+                const auto mod = juce::String (f.getLastModificationTime().toMilliseconds()) + ":" + juce::String (f.getSize());
+                auto* e = new juce::DynamicObject();
+                e->setProperty ("name", f.getFileName());
+                e->setProperty ("mod", mod);
+                if (known.getProperty (f.getFileName(), {}).toString() != mod)
+                    e->setProperty ("text", f.loadFileAsString());
+                files.add (juce::var (e));
+                if (files.size() >= 5000)
+                    break;
+            }
+            o->setProperty ("files", files);
+        }
+        web->emitEventIfBrowserIsVisible ("studioExFolder", juce::var (o));
+    }
+
+    // { path, name, text }: written to a temporary file first, then swapped in, so the other app never
+    // reads half a file
+    void writeExerciseFile (const juce::var& msg)
+    {
+        const auto f = exerciseFile (msg);
+        bool ok = false;
+        if (f != juce::File())
+        {
+            juce::TemporaryFile tmp (f);
+            ok = tmp.getFile().replaceWithText (msg.getProperty ("text", {}).toString(), false, false, "\n")
+                 && tmp.overwriteTargetFileWithTemporary();
+        }
+        if (! ok)
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("cmd", "write");
+            o->setProperty ("name", msg.getProperty ("name", {}));
+            o->setProperty ("error", "write");
+            web->emitEventIfBrowserIsVisible ("studioExFolder", juce::var (o));
+        }
+    }
+
+    // { path, name }: a deleted exercise's file goes to the Trash / Recycle Bin, not gone for good
+    void deleteExerciseFile (const juce::var& msg)
+    {
+        const auto f = exerciseFile (msg);
+        if (f.existsAsFile() && ! f.moveToTrash())
+            f.deleteFile();
     }
 
     // A file for one of the page's browse buttons (your metronome samples, restoring a backup), with

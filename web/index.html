@@ -565,6 +565,17 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
         <label class="chk w"><input type="checkbox" id="stNotify"> Show a notification when a countdown ends while the app is in the background</label>
       </div>
     </div>
+    <div class="card" id="exfCard" hidden>
+      <h2>Exercise folder</h2>
+      <p class="sub" style="margin-top:0">Keep your exercises and routines as files in a folder you choose. Point the Test app and the regular app at the same folder and they share them. Your practice log stays in each app.</p>
+      <p id="exfPath" style="margin:0 0 10px;word-break:break-all"></p>
+      <div class="row">
+        <button id="exfPick" class="primary">Choose folder…</button>
+        <button id="exfMoveRest" hidden>Move the rest into the folder</button>
+        <button id="exfStop" hidden>Stop using the folder</button>
+      </div>
+      <p class="sub" id="exfInfo"></p>
+    </div>
     <div class="card">
       <h2>Backup</h2>
       <p class="sub" style="margin-top:0">Your practice data lives in this app on this computer. Export a backup now and then — it's a small file you can keep anywhere.</p>
@@ -755,7 +766,7 @@ function fixTrainerEx(){let t=D.exercises.find(e=>/^fretboard (notes|trainer)$/i
   if(t&&!D.settings.trainerRenamed&&/^fretboard notes$/i.test(t.name))t.name='Fretboard Trainer';D.settings.trainerRenamed=true;
   LS.set('gp.data',D)}
 fixTrainerEx();
-function save(){LS.set('gp.data',D);if(typeof syncTabWatch=='function')syncTabWatch()}
+function save(){LS.set('gp.data',D);if(typeof syncTabWatch=='function')syncTabWatch();if(typeof exfSoon=='function')exfSoon()}
 
 // ---------- helpers ----------
 const pad=n=>String(n).padStart(2,'0');
@@ -1292,7 +1303,7 @@ function exPlugins(ids){if(!STUDIO_APP)return Promise.resolve({});
 // Your sounds and folder sounds that the exercises' patterns use travel with them: small ones (2 MB at most) as the
 // sound itself, bigger ones by name, so whoever loads it sees what to put there.
 async function routineFile(ids,name,kind){const plugs=await exPlugins(ids);
-  const exs=ids.map(id=>{const e=clone(exById(id));delete e.archived;delete e.pool;delete e.poolSched;if(e.tab)delete e.tab.path;const p=plugs[String(id)];if(p)e.plugin=p;return e});
+  const exs=ids.map(id=>{const e=clone(exById(id));delete e.archived;delete e.pool;delete e.poolSched;delete e.uid;delete e.local;delete e.mod;if(e.tab)delete e.tab.path;const p=plugs[String(id)];if(p)e.plugin=p;return e});
   const used=new Set();exs.forEach(e=>{const c=e.metPat&&e.metPat.custom;(c&&c.rows||[]).forEach(id=>{if(isOwn(id)||id.startsWith('f:'))used.add(id)})});
   const sounds={};for(const id of used){const own=isOwn(id),file=own?((MC().extra||{})[id]||{}).file||'':fparse(id).rel.replace(/^.*\//,'');
     let data=null;try{const buf=own?await IDB.get(id):await folderBytes(id);if(buf&&buf.byteLength<=2*1024*1024)data=b64FromBytes(new Uint8Array(buf))}catch(e){}
@@ -1335,7 +1346,7 @@ async function importRoutine(f){let o;
   o.exercises.forEach(e=>{if(e.trainer)return;
     let m=D.exercises.find(x=>!x.trainer&&key(x)==key(e));
     if(m){if(!m.tab&&e.tab)m.tab=e.tab}
-    else{m=clone(e);delete m.plugin;delete m.pool;m.id=next++;m.trainer=false;m.archived=false;D.exercises.push(m);
+    else{m=clone(e);delete m.plugin;delete m.pool;delete m.uid;delete m.local;delete m.mod;m.id=next++;m.trainer=false;m.archived=false;D.exercises.push(m);
       const c=m.metPat&&m.metPat.custom;if(c&&c.rows)c.rows=c.rows.map(id=>smap[id]||(isOwn(id)||id.startsWith('f:')?'gone:Their sound|':id));
       if(e.plugin){if(STUDIO_APP)plugs[m.id]=e.plugin;else noPlug.push(e.plugin.name)}}
     if(m.technique&&!D.techniques.includes(m.technique))D.techniques.push(m.technique);
@@ -1502,6 +1513,7 @@ function renderSettings(){
   renderSkins();
   $('#stGoal').value=s.goal;$('#stTabCol').value=s.tabColors=='paper'?'paper':'theme';$('#stVol').value=s.chimeVol;
   $('#stNotify').checked=!!s.notify;$('#stTrainer').checked=trainerShown();try{$('#stLefty').checked=localStorage.getItem('gp.lefty')=='1'}catch(x){}
+  renderExf();
   $('#bkInfo').innerHTML=D.entries.length+' entries, '+D.exercises.filter(x=>!x.trainer).length+' exercises. Last backup: '+(s.lastBackup?new Date(s.lastBackup).toLocaleDateString():'never')+'. <span id="persist"></span>';
   try{navigator.storage&&navigator.storage.persisted&&navigator.storage.persisted().then(p=>{const e=$('#persist');if(e)e.textContent=p?'Storage is marked persistent.':''})}catch(e){}
   $('#effEdit').innerHTML=D.efforts.map(f=>'<div class="erow" data-id="'+f.id+'"><span class="ed ed'+f.id+'" style="margin:0 auto"></span><input type="text" class="en" value="'+esc(f.name)+'" aria-label="Name"><input type="text" class="ex" value="'+esc(f.desc||'')+'" aria-label="Description"><button class="ex-del" title="Remove">✕</button></div>').join('');
@@ -2649,6 +2661,142 @@ applyTrainerShown();applyFolds();new MutationObserver(applyFolds).observe($('#v-
 function renderChanges(){$('#verNow').textContent='· you have version '+APP_VERSION;
   $('#chlog').innerHTML=CHANGES.map(([v,d,items])=>'<h3>Version '+v+'<small>'+esc(d)+'</small></h3><ul>'+items.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>').join('')}
 renderChanges();
+// ---------- your exercise folder (Studio) ----------
+// Each exercise and routine is a .json file in a folder you choose; any Studio pointed at the same folder (the
+// Test app and the regular app) shares them. Exercise ids stay per app (your practice log uses them), so the
+// files link exercises by a uid. gp.exsync remembers, per uid, a hash of what was last written or read and the
+// file's name: a change here writes the file; a file that changed elsewhere updates the exercise here (if both
+// changed, the later edit wins); a file that went away deletes the exercise here (or, if it has practice logged,
+// archives it and keeps it in this app only). Files with a newer format (a newer Studio's) are left alone.
+// e.local / R.local: kept in this app only (you chose not to move them into the folder).
+const EXF_FMT=1,EXF={loaded:false,busy:false,known:{},byName:{},timer:null,link:false,err:'',newer:0,cb:null};
+function exfPath(){return STUDIO_APP&&D.settings.exFolder||''}
+function exfSt(){const st=LS.get('gp.exsync',null);return st&&st.path==exfPath()?Object.assign({ex:{},rt:{}},st):{path:exfPath(),ex:{},rt:{}}}
+function exfHash(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (h2>>>0).toString(36)+(h1>>>0).toString(36)}
+const exfUid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const exfKey=e=>(e.name||'').trim().toLowerCase()+'|'+(e.technique||'')+'|'+(e.sub||'').trim().toLowerCase();
+// every exercise and routine gets a uid; a copy (Save as new, a merged backup) that got its original's uid gets its own
+function exfUids(){const seen=new Set();
+  for(const e of D.exercises){if(!e.uid||seen.has(e.uid))e.uid=exfUid();seen.add(e.uid)}
+  for(const r of routines()){if(!r.uid||seen.has(r.uid))r.uid=exfUid();seen.add(r.uid)}}
+// what goes in an exercise's file: the exercise without what's per app (its id, routine-only state); while a
+// routine's schedule is on it, its own schedule
+function exfExObj(e){const o=clone(e);for(const k of['id','pool','poolSched','local','uid','trainer','mod'])delete o[k];
+  if(e.poolSched){o.days=(e.poolSched.days||[]).slice();o.timeGoal=e.poolSched.timeGoal??null}return o}
+function exfRtObj(r){return{name:r.name,ex:r.ex.map(x=>{const e=exById(x.id);return e&&e.uid&&!e.local?{uid:e.uid,days:(x.days||[]).slice(),timeGoal:x.timeGoal??null}:null}).filter(Boolean)}}
+function exfFile(st,kind,uid,name){const used=new Set([...Object.entries(st.ex),...Object.entries(st.rt)].filter(([u])=>u!=uid).map(([,c])=>c.file.toLowerCase()));
+  for(const [n,b] of Object.entries(EXF.byName))if(b&&b.uid!=uid)used.add(n.toLowerCase());
+  const base=((name||'Untitled').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').replace(/^[.\s]+|[.\s]+$/g,'').slice(0,80)||'Untitled')+(kind=='rt'?' (routine)':'');
+  let f=base+'.json',i=2;while(used.has(f.toLowerCase()))f=base+' '+(i++)+'.json';return f}
+function exfSoon(){if(!exfPath()||!EXF.loaded)return;clearTimeout(EXF.timer);EXF.timer=setTimeout(exfWrite,600)}
+// write what changed here; delete the files of what was deleted here
+function exfWrite(){const p=exfPath();if(!p||!EXF.loaded||EXF.err)return;exfUids();const st=exfSt(),seenE=new Set(),seenR=new Set();
+  const put=(kind,uid,name,obj,mod,tag)=>{const h=exfHash(JSON.stringify(obj)),c=st[kind][uid],file=exfFile(st,kind,uid,name);
+    if(c&&c.h==h&&c.file==file)return false;
+    studioSend({action:'exFolderWrite',path:p,name:file,text:JSON.stringify({gpStudio:tag,fmt:EXF_FMT,uid,mod,[tag]:obj},null,1)});
+    if(c&&c.file&&c.file.toLowerCase()!=file.toLowerCase())studioSend({action:'exFolderDelete',path:p,name:c.file});
+    st[kind][uid]={h,file};return true};
+  let dirty=false;
+  for(const e of D.exercises){if(e.trainer||e.local)continue;seenE.add(e.uid);const o=exfExObj(e),c=st.ex[e.uid];
+    if(!c||c.h!=exfHash(JSON.stringify(o))){e.mod=Date.now();dirty=true}put('ex',e.uid,e.name,o,e.mod||0,'exercise')}
+  for(const r of routines()){if(r.local)continue;seenR.add(r.uid);const o=exfRtObj(r),c=st.rt[r.uid];
+    if(!c||c.h!=exfHash(JSON.stringify(o))){r.mod=Date.now();dirty=true}put('rt',r.uid,r.name,o,r.mod||0,'routine')}
+  for(const [kind,seen] of [['ex',seenE],['rt',seenR]])for(const [u,c] of Object.entries(st[kind]))if(!seen.has(u)){
+    if(c.file)studioSend({action:'exFolderDelete',path:p,name:c.file});delete st[kind][u]}
+  LS.set('gp.exsync',st);if(dirty)LS.set('gp.data',D)}
+// read the folder (only files that changed come with their text)
+function exfRead(then){const p=exfPath();if(!p||EXF.busy)return;EXF.busy=true;EXF.cb=then||null;
+  studioSend({action:'exFolderRead',path:p,known:EXF.known});setTimeout(()=>{EXF.busy=false},15000)}
+function exfApplyEx(e,src,mod){const keep={id:e.id,uid:e.uid,pool:e.pool,poolSched:e.poolSched},days=e.days,tg=e.timeGoal;
+  for(const k of Object.keys(e))delete e[k];Object.assign(e,clone(src),{id:keep.id,uid:keep.uid,mod});if(keep.pool!=null)e.pool=keep.pool;
+  if(keep.poolSched){e.poolSched={days:(src.days||[]).slice(),timeGoal:src.timeGoal??null};e.days=days;e.timeGoal=tg}
+  if(e.technique&&!D.techniques.includes(e.technique))D.techniques.push(e.technique)}
+function exfGot(m){EXF.busy=false;if(m.path!=exfPath())return;
+  if(m.error){EXF.err=m.error;renderExfIf();return}EXF.err='';
+  const st=exfSt(),present={ex:new Set(),rt:new Set()};let changed=false,newer=0;const rts=[];
+  const nextId=()=>Math.max(0,...D.exercises.map(x=>+x.id||0),...D.entries.map(x=>+x.ex||0))+1;
+  const names=new Set((m.files||[]).map(f=>f.name));for(const n of Object.keys(EXF.byName))if(!names.has(n))delete EXF.byName[n];
+  for(const f of m.files||[]){EXF.known[f.name]=f.mod;
+    if(f.text!=null){let o=null;try{o=JSON.parse(f.text)}catch(e){}
+      EXF.byName[f.name]=o&&(o.gpStudio=='exercise'&&o.exercise||o.gpStudio=='routine'&&o.routine)&&o.uid?{uid:String(o.uid),kind:o.gpStudio=='exercise'?'ex':'rt',newer:(+o.fmt||1)>EXF_FMT,o}:null}
+    const b=EXF.byName[f.name];if(!b)continue;present[b.kind].add(b.uid);if(b.newer){newer++;continue}
+    const o=b.o;if(!o)continue;b.o=null;   // handled now; unchanged files don't come back with their text
+    if(b.kind=='rt'){rts.push([f.name,o]);continue}
+    const h=exfHash(JSON.stringify(o.exercise)),c=st.ex[b.uid];let e=D.exercises.find(x=>x.uid==b.uid&&!x.trainer);
+    if(c&&c.h==h){c.file=f.name;continue}
+    // linking your exercises to the same ones in the folder (by name, technique and subdivision) when moving them in
+    if(!e&&EXF.link){e=D.exercises.find(x=>!x.trainer&&!x.local&&!st.ex[x.uid]&&exfKey(x)==exfKey(o.exercise));if(e)e.uid=b.uid}
+    if(e&&e.local)continue;
+    if(e){const mine=exfHash(JSON.stringify(exfExObj(e)));if(c&&mine!=c.h&&(e.mod||0)>(+o.mod||0))continue;   // yours is newer: it gets written
+      if(mine!=h){exfApplyEx(e,o.exercise,+o.mod||0);changed=true}}
+    else{const n=Object.assign(clone(o.exercise),{id:nextId(),uid:b.uid,mod:+o.mod||0});delete n.pool;delete n.poolSched;delete n.local;n.trainer=false;
+      D.exercises.push(n);if(n.technique&&!D.techniques.includes(n.technique))D.techniques.push(n.technique);changed=true}
+    st.ex[b.uid]={h,file:f.name}}
+  // routines after exercises (they name exercises by uid)
+  for(const [name,o] of rts){const uid=String(o.uid),h=exfHash(JSON.stringify(o.routine)),c=st.rt[uid];let r=routines().find(x=>x.uid==uid);
+    if(c&&c.h==h){c.file=name;continue}
+    if(!r&&EXF.link){r=routines().find(x=>!x.local&&!st.rt[x.uid]&&(x.name||'').trim().toLowerCase()==(o.routine.name||'').trim().toLowerCase());if(r)r.uid=uid}
+    if(r&&r.local)continue;
+    if(r&&c&&exfHash(JSON.stringify(exfRtObj(r)))!=c.h&&(r.mod||0)>(+o.mod||0))continue;
+    const ex=(o.routine.ex||[]).map(x=>{const e=D.exercises.find(y=>y.uid==x.uid&&!y.trainer);return e?{id:e.id,days:(x.days||[]).slice(),timeGoal:x.timeGoal??null}:null}).filter(Boolean);
+    if(r){r.name=o.routine.name||r.name;r.ex=ex;r.mod=+o.mod||0}else{r={id:'r'+exfUid(),uid,name:o.routine.name||'Routine',ex,mod:+o.mod||0};routines().push(r)}
+    if(D.settings.routine==r.id)setTimeout(()=>setRoutine(r.id));
+    st.rt[uid]={h,file:name};changed=true}
+  // gone from the folder: deleted in the other app
+  for(const [u,c] of Object.entries(st.ex))if(!present.ex.has(u)){delete st.ex[u];const e=D.exercises.find(x=>x.uid==u&&!x.trainer&&!x.local);if(!e)continue;changed=true;
+    if(D.entries.some(x=>x.ex==e.id)){e.archived=true;e.local=true}
+    else{D.exercises=D.exercises.filter(x=>x!==e);routines().forEach(r=>{r.ex=r.ex.filter(x=>x.id!=e.id)})}}
+  for(const [u] of Object.entries(st.rt))if(!present.rt.has(u)){delete st.rt[u];const r=routines().find(x=>x.uid==u&&!x.local);if(!r)continue;changed=true;
+    if(D.settings.routine==r.id)setRoutine(null);D.routines=routines().filter(x=>x!==r)}
+  EXF.newer=newer;LS.set('gp.exsync',st);
+  const first=!EXF.loaded;EXF.loaded=true;EXF.link=false;
+  if(changed){LS.set('gp.data',D);
+    if(T.ex!=null&&!exById(T.ex)){const f=D.exercises.find(e=>!e.trainer&&exShown(e));T.ex=f?f.id:null;saveT();onExChanged()}
+    syncExSel();if(typeof renderRtSel=='function')renderRtSel();if(!running()){if(exById(T.ex))try{followEx();renderMet()}catch(e){}render()}else if(view=='settings')renderExf()}
+  else renderExfIf();
+  if(first||changed)exfSoon();const cb=EXF.cb;EXF.cb=null;if(cb)cb()}
+function renderExfIf(){if(view=='settings')renderExf()}
+function renderExf(){const c=$('#exfCard');if(!c)return;c.hidden=!STUDIO_APP;if(!STUDIO_APP)return;const p=exfPath();
+  const st=exfSt(),nE=Object.keys(st.ex).length,nR=Object.keys(st.rt).length,loc=D.exercises.filter(e=>!e.trainer&&e.local).length+routines().filter(r=>r.local).length;
+  $('#exfPath').innerHTML=p?'📁 <b>'+esc(p)+'</b>':'<span class="sub">Not using a folder: your exercises are kept in this app only.</span>';
+  $('#exfPick').textContent=p?'Change folder…':'Choose folder…';$('#exfStop').hidden=!p;$('#exfMoveRest').hidden=!p||!loc||!!EXF.err;
+  $('#exfInfo').textContent=!p?'':EXF.err?'Studio can’t find this folder. Is the drive connected? Choose it again if it moved.':
+    !EXF.loaded?'Reading the folder…':nE+' exercise'+(nE==1?'':'s')+' and '+nR+' routine'+(nR==1?'':'s')+' in the folder.'+
+    (loc?' '+loc+' kept in this app only.':'')+(EXF.newer?' '+EXF.newer+' file'+(EXF.newer==1?' was':'s were')+' made by a newer Studio; update this app to use '+(EXF.newer==1?'it':'them')+'.':'')}
+// move exercises and routines kept in this app into the folder (ones already there by name are linked to them;
+// the folder's version is kept)
+function exfMoveIn(){EXF.known={};EXF.byName={};
+  // one already here from the folder with the same name, technique and subdivision: yours takes its place (keeping
+  // your practice log and plugin) with the folder's version of the exercise
+  D.exercises.filter(e=>!e.trainer&&e.local).forEach(e=>{const f=D.exercises.find(x=>!x.trainer&&!x.local&&x!==e&&x.uid&&exfKey(x)==exfKey(e));if(!f)return;
+    e.uid=f.uid;exfApplyEx(e,exfExObj(f),f.mod||0);D.entries.forEach(x=>{if(x.ex==f.id)x.ex=e.id});
+    routines().forEach(r=>r.ex.forEach(x=>{if(x.id==f.id)x.id=e.id}));if(T.ex==f.id){T.ex=e.id;saveT()}D.exercises=D.exercises.filter(x=>x!==f)});
+  routines().filter(r=>r.local).forEach(r=>{const f=routines().find(x=>!x.local&&x!==r&&x.uid&&(x.name||'').trim().toLowerCase()==(r.name||'').trim().toLowerCase());if(!f)return;
+    r.uid=f.uid;r.ex=f.ex;r.mod=f.mod||0;if(D.settings.routine==f.id)D.settings.routine=r.id;D.routines=routines().filter(x=>x!==f)});
+D.exercises.forEach(e=>{if(!e.trainer)delete e.local});routines().forEach(r=>{delete r.local});EXF.link=true;LS.set('gp.data',D)}
+if(STUDIO_APP){
+  try{window.__JUCE__.backend.addEventListener('studioExFolder',async m=>{if(!m)return;
+    if(m.cmd=='read')return exfGot(m);
+    if(m.cmd=='write'){toast('Couldn’t save “'+m.name+'” in your exercise folder');return}
+    if(m.cmd!='pick'||m.cancel||!m.path)return;
+    const n=D.exercises.filter(e=>!e.trainer).length,nr=routines().length;let move=false;
+    if(n||nr){const what=n+' exercise'+(n==1?'':'s')+(nr?' and '+nr+' routine'+(nr==1?'':'s'):'');
+      move=await ask('Move your exercises into this folder?','You have '+what+' in this app. Move them into the folder, so any Studio pointed at it shares them? If the folder already has an exercise with the same name, technique and subdivision, the two become one and the folder’s version is kept. Your practice log stays in this app either way.',{ok:'Move them',cancel:'Keep them in this app only'})}
+    D.settings.exFolder=m.path;LS.set('gp.exsync',{path:m.path,ex:{},rt:{}});Object.assign(EXF,{loaded:false,known:{},byName:{},err:'',newer:0});
+    D.exercises.forEach(e=>{if(e.trainer)return;if(move)delete e.local;else e.local=true});routines().forEach(r=>{if(move)delete r.local;else r.local=true});
+    EXF.link=move;save();renderExf();
+    exfRead(()=>toast(move?'Your exercises are in the folder now':'Using the folder: new exercises go into it'))})}catch(e){}
+  $('#exfPick').onclick=()=>studioSend({action:'exFolderPick'});
+  $('#exfStop').onclick=async()=>{if(!await ask('Stop using the exercise folder?','Your exercises stay in this app, and the files stay in the folder. Changes here won’t go into the folder any more.',{ok:'Stop using it'}))return;
+    D.settings.exFolder=null;D.exercises.forEach(e=>{delete e.local});routines().forEach(r=>{delete r.local});LS.set('gp.exsync',null);EXF.loaded=false;save();renderExf()};
+  $('#exfMoveRest').onclick=async()=>{if(!await ask('Move the rest into the folder?','The exercises and routines kept in this app only go into the folder too. Any with the same name as one already in the folder become one with it, and the folder’s version is kept.',{ok:'Move them'}))return;
+    exfMoveIn();exfRead(()=>{exfWrite();renderExf();toast('Moved into the folder')})};
+  // check the folder when Studio comes to the front, and every few seconds while it's in front
+  const look=()=>{if(exfPath()&&document.visibilityState!='hidden')exfRead()};
+  window.addEventListener('focus',look);document.addEventListener('visibilitychange',look);setInterval(look,4000);
+  if(exfPath())setTimeout(look,300)}
 {let seen=null;try{seen=localStorage.getItem('gp.ver')}catch(e){}
  try{localStorage.setItem('gp.ver',APP_VERSION)}catch(e){}
  if(seen&&seen!==APP_VERSION)setTimeout(()=>toast('Updated to version '+APP_VERSION,'What’s new',()=>$('#verTag').click()),400);}
