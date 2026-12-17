@@ -37,6 +37,8 @@ body.paper #wrap{background:#fff;border-color:#d8d2c4}
 #at{position:relative;z-index:1}
 /* the selection sits behind the drawing, so it never covers anything alphaTab draws (including its credit) */
 #marks{position:absolute;inset:0;z-index:0;pointer-events:none}
+.chunk{font-size:13px;background:color-mix(in srgb,var(--acc) 20%,transparent);border:1px solid var(--acc);border-radius:999px;padding:4px 10px}
+.selb{position:absolute;border:2px dashed var(--acc);border-radius:6px;box-sizing:border-box}
 .sel{position:absolute;background:color-mix(in srgb,var(--acc) 22%,transparent);border-radius:4px}
 body.paper .sel{background:rgba(212,166,74,.28)}
 #cur{position:absolute;z-index:2;width:3px;border-radius:2px;background:var(--acc);pointer-events:none;display:none}
@@ -53,7 +55,7 @@ body.paper .sel{background:rgba(212,166,74,.28)}
   <b id="title">Tab</b><span class="st" id="tech"></span><span class="sp"></span>
   <button id="edit" disabled>✎ Edit in tab editor</button>
   <button id="pick" title="Then click a bar, or drag across bars, to choose what the tempo ladder plays. Or hold S and click or drag" aria-keyshortcuts="S"><u>S</u>elect bars</button>
-  <button id="clear" disabled>Clear selection</button>
+  <span id="chunk" class="chunk" hidden></span><button id="clear" disabled>Clear selection</button>
   <select id="track" hidden aria-label="Track"></select>
   <select id="view" aria-label="View"><option value="tab">Tab only</option><option value="both">Tab + notation</option></select>
   <button id="zout" aria-label="Smaller">−</button><span id="zoom">100%</span><button id="zin" aria-label="Bigger">+</button>
@@ -110,27 +112,48 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 
 function nBars(){return S.score?S.score.masterBars.length:0}
 function selRange(){const n=nBars(),s=S.sel;return s&&s.from>=0&&s.to<n&&s.from<=s.to?s:null}
-function status(){const s=selRange();
-  $('clear').disabled=!s}
+function status(){const s=selRange(),c=chunkOf(s);
+  $('clear').disabled=!s;$('chunk').hidden=!c;
+  if(c)$('chunk').textContent='Chunk: '+(s.from==s.to?'bar '+(s.from+1)+(c.e-c.b>1?' beats '+(c.b+1)+'–'+c.e:' beat '+(c.b+1))
+    :'bar '+(s.from+1)+' beat '+(c.b+1)+' – bar '+(s.to+1)+' beat '+c.e)+' · '+c.notes+' note'+(c.notes==1?'':'s')+' · loops '+c.beats+' beat'+(c.beats==1?'':'s')}
 
 // ---- bar positions, selection and cursor ----
-function collectBars(){S.bars=[];const bl=S.api&&S.api.boundsLookup;if(!bl)return;
+function collectBars(){S.bars=[];S.beats=[];const bl=S.api&&S.api.boundsLookup;if(!bl)return;
   bl.staffSystems.forEach((sys,si)=>sys.bars.forEach(mb=>{const r=mb.realBounds||mb.visualBounds;let x0=r.x;
     try{const b=mb.bars[0]&&mb.bars[0].beats[0];if(b)x0=Math.max(r.x,(b.realBounds||b.visualBounds).x)}catch(e){}
-    S.bars[mb.index]={x:r.x,y:r.y,w:r.w,h:r.h,x0,sys:si}}))}
+    S.bars[mb.index]={x:r.x,y:r.y,w:r.w,h:r.h,x0,sys:si};
+    const bs=[];try{(mb.bars[0]&&mb.bars[0].beats||[]).forEach(bb=>{const q=bb.realBounds||bb.visualBounds,m=bb.beat;bs.push({t:m.playbackStart,d:m.playbackDuration,x:q.x,w:q.w,rest:!!m.isRest})})}catch(e){}
+    S.beats[mb.index]=bs.sort((a,b)=>a.t-b.t)}))}
+function beatAt(i,x){const bs=S.beats[i]||[];let best=null,bd=1e9;bs.forEach(b=>{const d=Math.abs(b.x+b.w/2-x);if(d<bd){bd=d;best=b}});return best}
+function barInfo(i){const mb=S.score&&S.score.masterBars[i];const num=mb?mb.timeSignatureNumerator:4,den=mb?mb.timeSignatureDenominator:4;
+  return{num,den,bt:3840/den,len:mb?mb.calculateDuration():num*3840/den}}
+// a chunk: from the note at tick ns of bar `from` to the one at ne of bar `to` (it ends at ee); looped in whole beats
+function chunkOf(s){if(!s||s.ns==null)return null;const A=barInfo(s.from),Z=barInfo(s.to);
+  let b=Math.max(0,Math.min(A.num-1,Math.floor(s.ns/A.bt+1e-6))),e=Math.max(1,Math.min(Z.num,Math.ceil(s.ee/Z.bt-1e-6)));if(s.from==s.to&&e<=b)e=b+1;
+  let beats=0,notes=0;for(let k=s.from;k<=s.to;k++){beats+=(k==s.to?e:barInfo(k).num)-(k==s.from?b:0);
+    (S.beats[k]||[]).forEach(x=>{if(!x.rest&&(k>s.from||x.t>=s.ns)&&(k<s.to||x.t<=s.ne))notes++})}
+  return{b,e,beats,notes}}
 function barAt(x,y){let best=-1,bd=1e9;S.bars.forEach((b,i)=>{if(!b)return;
   const dx=x<b.x?b.x-x:x>b.x+b.w?x-b.x-b.w:0,dy=y<b.y?b.y-y:y>b.y+b.h?y-b.y-b.h:0,d=dx+dy*3;if(d<bd){bd=d;best=i}});return best}
-function drawMarks(){const m=$('marks');m.innerHTML='';const s=selRange();if(!s)return;
+function drawMarks(){const m=$('marks');m.innerHTML='';const s=selRange();if(!s)return;const c=chunkOf(s);
+  if(c){const box=(i,x0,x1,cls)=>{const b=S.bars[i];if(!b||x1<=x0)return;const d=document.createElement('div');d.className=cls;
+      d.style.cssText='left:'+(x0+8)+'px;top:'+(b.y+8)+'px;width:'+(x1-x0)+'px;height:'+b.h+'px';m.appendChild(d)};
+    for(let i=s.from;i<=s.to;i++){const b=S.bars[i],bs=S.beats[i]||[],I=barInfo(i);if(!b)continue;
+      const lo=i==s.from?c.b*I.bt:0,hi=i==s.to?c.e*I.bt:1e12,inB=bs.filter(x=>x.t>=lo-1e-6&&x.t<hi-1e-6);
+      const L=lo<=0?b.x0-6:(inB[0]?inB[0].x-6:b.x),R=hi>=I.len-1e-6?b.x+b.w:(inB.length?inB[inB.length-1].x+inB[inB.length-1].w+6:b.x+b.w);box(i,L,R,'selb');
+      const ns=bs.filter(x=>(i>s.from||x.t>=s.ns)&&(i<s.to||x.t<=s.ne));if(ns.length)box(i,ns[0].x-6,ns[ns.length-1].x+ns[ns.length-1].w+6,'sel')}
+    return}
   for(let i=s.from;i<=s.to;i++){const b=S.bars[i];if(!b)continue;const d=document.createElement('div');d.className='sel';
     d.style.cssText='left:'+(b.x+8)+'px;top:'+(b.y+8)+'px;width:'+b.w+'px;height:'+b.h+'px';m.appendChild(d)}}
 // Choosing bars takes holding S (or Select bars) first, so a plain click on the tab never changes them:
 // a plain click moves the play position to that bar instead.
 // After you click or drag once (Shift+click extends), it goes back to normal. Esc cancels.
 let drag=null,picking=false;
-function setPicking(on){picking=on;$('pick').classList.toggle('on',on);$('pick').innerHTML=on?'Click or drag bars…':'<u>S</u>elect bars';$('at').title=on?'':'Click a bar to play from there. Hold S and click or drag to select bars to practice';document.body.classList.toggle('picking',on)}
+function setPicking(on){picking=on;$('pick').classList.toggle('on',on);$('pick').innerHTML=on?'Click a bar or drag across notes…':'<u>S</u>elect bars';$('at').title=on?'':'Click a bar to play from there. Hold S and click or drag to select bars to practice';document.body.classList.toggle('picking',on)}
 $('pick').onclick=()=>setPicking(!picking);
 addEventListener('keydown',e=>{if(e.key=='Escape'&&picking)setPicking(false)});
-// S: hold it and click or drag bars to select them (the underlined S on the button); let go and clicks play from a bar
+// S: hold it and click a bar to select it, or drag across notes to select a chunk (the underlined S on the button);
+// let go and clicks play from a bar
 addEventListener('keydown',e=>{if(e.key.toLowerCase()=='s'&&e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(SELECT|TEXTAREA|INPUT)$/.test(e.target.tagName)){e.preventDefault();return}   // held down: no Mac beep
   if(e.key.toLowerCase()!='s'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(SELECT|TEXTAREA)$/.test(e.target.tagName)||(e.target.tagName=='INPUT'&&e.target.type!='range')||$('pick').disabled||$('wrap').hidden)return;e.preventDefault();S.held=true;setPicking(true)});
 addEventListener('keyup',e=>{if(e.key.toLowerCase()!='s'||!S.held)return;S.held=false;if(!drag)setPicking(false)});
@@ -139,10 +162,19 @@ addEventListener('blur',()=>{if(S.held){S.held=false;if(!drag)setPicking(false)}
 $('at').addEventListener('pointerdown',e=>{if(e.button!==0||!S.bars.length||picking||!S.ex)return;const r=$('at').getBoundingClientRect(),i=barAt(e.clientX-r.left,e.clientY-r.top);if(i<0)return;
   send({type:'from',ex:S.ex,bar:i})});
 $('at').addEventListener('pointerdown',e=>{if(e.button!==0||!S.bars.length||!picking)return;const r=$('at').getBoundingClientRect(),i=barAt(e.clientX-r.left,e.clientY-r.top);if(i<0)return;
-  const cur=selRange();drag={a:e.shiftKey&&cur?cur.from:i};S.sel={from:Math.min(drag.a,i),to:Math.max(drag.a,i)};drawMarks();status();$('at').setPointerCapture(e.pointerId)});
+  const cur=selRange(),x=e.clientX-r.left;drag={a:e.shiftKey&&cur?cur.from:i,ab:beatAt(i,x),x0:e.clientX,y0:e.clientY,notes:false,shift:e.shiftKey&&!!cur};
+  S.sel={from:Math.min(drag.a,i),to:Math.max(drag.a,i)};drawMarks();status();$('at').setPointerCapture(e.pointerId)});
 $('at').addEventListener('pointermove',e=>{if(!drag)return;const r=$('at').getBoundingClientRect(),i=barAt(e.clientX-r.left,e.clientY-r.top);if(i<0)return;
-  const s={from:Math.min(drag.a,i),to:Math.max(drag.a,i)};if(!S.sel||s.from!=S.sel.from||s.to!=S.sel.to){S.sel=s;drawMarks();status()}});
-const endDrag=()=>{if(!drag)return;drag=null;setPicking(!!S.held);const s=selRange();send({type:'sel',ex:S.ex,from:s?s.from:null,to:s?s.to:null})};
+  if(!drag.shift&&!drag.notes&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>8&&drag.ab)drag.notes=true;   // dragging: a chunk of notes
+  let s;
+  if(drag.notes){const zb=beatAt(i,e.clientX-r.left);if(!zb)return;let A={bar:drag.a,b:drag.ab},Z={bar:i,b:zb};
+    if(Z.bar<A.bar||Z.bar==A.bar&&Z.b.t<A.b.t)[A,Z]=[Z,A];
+    s={from:A.bar,to:Z.bar,ns:A.b.t,ne:Z.b.t,ee:Z.b.t+Z.b.d};
+    // from the first note of a bar to the last of a bar: that's whole bars
+    const f=(S.beats[A.bar]||[])[0],l=(S.beats[Z.bar]||[]).slice(-1)[0];if(f&&l&&A.b.t<=f.t&&Z.b.t>=l.t)s={from:A.bar,to:Z.bar}}
+  else s={from:Math.min(drag.a,i),to:Math.max(drag.a,i)};
+  if(!S.sel||s.from!=S.sel.from||s.to!=S.sel.to||s.ns!=S.sel.ns||s.ne!=S.sel.ne){S.sel=s;drawMarks();status()}});
+const endDrag=()=>{if(!drag)return;drag=null;setPicking(!!S.held);const s=selRange();send(s&&s.ns!=null?{type:'sel',ex:S.ex,from:s.from,to:s.to,ns:s.ns,ne:s.ne,ee:s.ee}:{type:'sel',ex:S.ex,from:s?s.from:null,to:s?s.to:null})};
 $('at').addEventListener('pointerup',endDrag);$('at').addEventListener('pointercancel',endDrag);
 $('clear').onclick=()=>{S.sel=null;drawMarks();status();send({type:'sel',ex:S.ex,from:null,to:null})};
 function cursor(bar,frac){const c=$('cur'),b=S.bars[bar];if(bar<0||!b){c.style.display='none';return}

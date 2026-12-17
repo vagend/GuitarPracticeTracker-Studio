@@ -7,6 +7,10 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.6', 'Dec 17, 2026', [
+    'Chunking: hold S and drag across notes in the tab window to loop just that chunk. It loops in whole beats (from the beat your first note is in to the end of the beat your last note ends in), so the click stays steady, and only the notes you picked play. The label shows the chunk, the notes and how many beats it loops. The tempo ladder works on a chunk like on bars; its count-in is as long as the chunk.',
+    'Hold S and click a bar to select that bar; drag from the first note of a bar to the last note of a bar to select whole bars.',
+  ]],
   ['0.9.5', 'Dec 17, 2026', [
     'Tab window: click a bar to play from there. While playing, Studio goes there right away; when stopped, Play starts there. The selected bars (your loop) stay as they are: from a bar before the loop it plays on into the loop; from a bar after it, to the end of the tab and then the loop. Only holding S changes the loop. During the tempo ladder, click inside the loop.',
     'Tab window: hold S and click or drag to select bars to loop. Let go of S and clicks play from a bar again. The Select bars button still works without S.',

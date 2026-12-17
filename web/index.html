@@ -1586,9 +1586,22 @@ async function readTab(t){const AT=await loadAlphaTab();let sc;
   return{title:sc.title||'',bars:mb.length,ts,tempos,tempo:tempos[0]||sc.tempo||120,hasTempo,tracks:sc.tracks.map(x=>x.name||'Track')}}
 function tabOn(ex){return !!(ex&&!ex.trainer&&ex.useTab&&ex.tab&&ex.tab.info)}
 function exGoal(ex){return tabOn(ex)&&ex.tab.info.hasTempo?Math.round(ex.tab.info.tempo):(ex&&ex.goal)}
-function tabSel(ex){const n=ex.tab.info.bars,s=ex.tabSel;return s&&s.from>=0&&s.to<n&&s.from<=s.to?s:{from:0,to:n-1}}
+function tabSel(ex){const I=ex.tab.info,n=I.bars,s=ex.tabSel;if(!(s&&s.from>=0&&s.to<n&&s.from<=s.to))return{from:0,to:n-1};
+  if(s.ns==null)return{from:s.from,to:s.to};
+  // a chunk: the notes from tick ns (in bar `from`) to tick ne (in bar `to`), looped from the beat the first one is in
+  // to the end of the beat the last one ends in (ee), so the click stays steady
+  const bt=k=>3840/((I.ts[k]||[4,4])[1]),nf=(I.ts[s.from]||[4,4])[0],nt=(I.ts[s.to]||[4,4])[0];
+  let b=Math.max(0,Math.min(nf-1,Math.floor(s.ns/bt(s.from)+1e-6))),e=Math.max(1,Math.min(nt,Math.ceil(s.ee/bt(s.to)-1e-6)));
+  if(s.from==s.to&&e<=b)e=b+1;
+  return{from:s.from,to:s.to,cs:{b,e,ns:s.ns,ne:s.ne}}}
+// how many beats a chunk loops
+function chunkBeats(ex){const s=tabSel(ex);if(!s.cs)return 0;const I=ex.tab.info;let t=0;
+  for(let k=s.from;k<=s.to;k++){const num=(I.ts[k]||[4,4])[0];t+=(k==s.to?s.cs.e:num)-(k==s.from?s.cs.b:0)}return t}
 function tabLen(ex){const s=tabSel(ex);return s.to-s.from+1}
-function tabSelText(ex){const s=tabSel(ex);return s.from==s.to?'Bar '+(s.from+1):'Bars '+(s.from+1)+'–'+(s.to+1)}
+function tabSelText(ex){const s=tabSel(ex);
+  if(s.cs)return s.from==s.to?'Bar '+(s.from+1)+(s.cs.e-s.cs.b>1?' beats '+(s.cs.b+1)+'–'+s.cs.e:' beat '+(s.cs.b+1))+' (chunk)'
+    :'Bar '+(s.from+1)+' beat '+(s.cs.b+1)+' – bar '+(s.to+1)+' beat '+s.cs.e+' (chunk)';
+  return s.from==s.to?'Bar '+(s.from+1):'Bars '+(s.from+1)+'–'+(s.to+1)}
 function tabDesc(t){const i=t.info,fmt=t.kind=='tex'?'typed':(t.name.split('.').pop()||'').toUpperCase();
   const tsl=[...new Set(i.ts.map(x=>x[0]+'/'+x[1]))].join(', ');return i.bars+' bar'+(i.bars==1?'':'s')+' · '+tsl+(i.hasTempo?' · '+Math.round(i.tempo)+' BPM':'')+' · '+fmt}
 
@@ -1602,6 +1615,9 @@ function tabBarStart(){const ex=exById(T.ex);if(!tabOn(ex))return null;const I=e
   else{MET.free=false;if(TABPTR==null||TABPTR>s.to||TABPTR<s.from)TABPTR=s.from;b=TABPTR++}
   if(!MET.free)b=Math.min(s.to,Math.max(s.from,b));
   const [num,den]=I.ts[b]||[4,4],base=I.tempo||120,t=I.tempos[b]||base;
+  // a chunk's count-in: as many beats as the chunk loops (clicks only)
+  if(s.cs&&(CURVE.on||CURVE.hold&&CURVE.ex==T.ex)&&CURVE.counting){const cb=chunkBeats(ex),sb=den>=8?Math.max(1,Math.round(M.sub/2)):M.sub;
+    return{bar:s.from,beats:cb,full:cb,b0:0,sub:sb,pat:{},off:null,mult:(t/base)*(den/4),tr:t/base,nlo:-1,nhi:1e12}}
   // x/8 bars click on every eighth note; the subdivision under each click halves to match
   const sub=den>=8?Math.max(1,Math.round(M.sub/2)):M.sub;
   let pat=M.pat,off=null;
@@ -1609,7 +1625,11 @@ function tabBarStart(){const ex=exById(T.ex);if(!tabOn(ex))return null;const I=e
   const g=M.beats*patBars()/num;
   if(sub==M.sub&&Number.isInteger(g)){const k=((b-s.from)%g+g)%g,a=k*num*sub,e=a+num*sub;off=a;pat={};for(const v of VK(M.pat))pat[v]=M.pat[v].slice(a,e)}
   else if(num!=M.beats||sub!=M.sub){const n=num*sub,two=VK(M.pat).length>1;pat={r0:[]};if(two)pat.r1=[];for(let i=0;i<n;i++){const b=i%sub==0;pat.r0.push(i==0||(!two&&b));if(two)pat.r1.push(b&&i>0)}}
-  return{bar:b,beats:num,sub,pat,off,mult:(t/base)*(den/4),tr:t/base}}
+  // in a chunk, its first and last bars play only the chunk's beats
+  let b0=0,b1=num,nlo=-1,nhi=1e12;
+  if(s.cs&&!MET.free){if(b==s.from){b0=s.cs.b;nlo=s.cs.ns}if(b==s.to){b1=s.cs.e;nhi=s.cs.ne}
+    if(b0>0||b1<num){const q={};for(const v of VK(pat))q[v]=pat[v].slice(b0*sub,b1*sub);pat=q;if(off!=null)off+=b0*sub}}
+  return{bar:b,beats:b1-b0,full:num,b0,sub,pat,off,mult:(t/base)*(den/4),tr:t/base,nlo,nhi}}
 
 // ---- the tab window (a separate window: Studio passes messages between it and this page) ----
 const TABWIN={open:false,ex:null,lastPos:''};
@@ -1634,7 +1654,7 @@ function tabFromWindow(m){if(!m||!m.type)return;
   if(m.type=='transport'){if(m.cmd=='stop')$('#metStop').click();else $('#metGo').click();return}
   if(m.type=='tabVol'){mixSet('tab',m.v);return}
   const ex=exById(m.ex);if(!ex||!ex.tab)return;
-  if(m.type=='sel'){ex.tabSel=m.from==null?null:{from:m.from,to:m.to};save();if(CURVE.on&&tabOn(ex))CURVE.len=tabLen(ex);render();if(ex.id==T.ex)renderMet()}
+  if(m.type=='sel'){ex.tabSel=m.from==null?null:m.ns!=null?{from:m.from,to:m.to,ns:+m.ns,ne:+m.ne,ee:+m.ee}:{from:m.from,to:m.to};save();if(CURVE.on&&tabOn(ex))CURVE.len=tabLen(ex);render();if(ex.id==T.ex)renderMet()}
   else if(m.type=='track'){ex.tabTrack=m.track|0;save();if(ex.id==T.ex&&MET.on&&MET.eng)tabNow(ex)}
   else if(m.type=='tabProg'){if(m.p==null)delete ex.tabProgram;else ex.tabProgram=m.p|0;save();if(ex.id==T.ex&&MET.on&&MET.eng)tabNow(ex)}   // the tab window's Sound
   else if(m.type=='from')tabFrom(ex,m.bar|0)
@@ -1989,19 +2009,22 @@ function playTabBar(B,t0){const ex=exById(T.ex);
   if(!MET.eng)return;const r=x=>Math.round(x*1e5)/1e5,ring=MET.ring||{};MET.ring={};
   const silent=!B||!hearTab(ex)||((CURVE.on||CURVE.hold)&&CURVE.counting)||(CURVE.on&&CURVE.first);
   const N=silent?null:tabNotes(ex),ticks=N&&N.tracks?N.ticks[B.bar]:0,list=[];
-  if(ticks){const chs=tabChannels(ex,N),n=N.tracks.length;N.tracks.forEach((t,i)=>{const nb=t.bars[B.bar];
+  // a part of a bar (a chunk): its beats, and only the chunk's notes in them
+  const full=B&&B.full||(B&&B.beats)||1,off0=B&&B.b0?B.b0*ticks/full:0,end0=B?off0+B.beats*ticks/full:0,part=!!B&&(off0>0||end0<ticks-1),
+    inPart=n=>n[0]>=off0-1e-6&&n[0]<end0-1e-6&&n[0]>=B.nlo&&n[0]<=B.nhi;
+  if(ticks){const chs=tabChannels(ex,N),n=N.tracks.length;N.tracks.forEach((t,i)=>{let nb=t.bars[B.bar];if(nb&&(part||B.nlo>=0||B.nhi<1e12))nb=nb.filter(inPart);
     if(chs[i]!=null&&nb&&nb.length&&tabTrackOn(ex,i,n)&&tabTrackVol(ex,i)>0)list.push([i,t,chs[i],nb])})}
   // notes tied over from the bar before go on sounding only if this is the bar after it
   const next=list.length&&MET.tabLast===B.bar-1,goOn=new Set();
   if(next)list.forEach(([,,c,nb])=>nb.forEach(n=>{const k=(c<0?n[4]:c)+':'+n[2];if(n[5]&&ring[k])goOn.add(k)}));
   for(const k in ring)if(!goOn.has(k))MET.tabOut.push([r(t0-.001),1,ring[k][0],ring[k][1],0]);
   MET.tabLast=list.length?B.bar:null;if(!list.length)return;
-  const sec=B.beats*60/(metTempo()*B.mult)/ticks,PG=(MET.tabProg&&typeof MET.tabProg=='object')?MET.tabProg:(MET.tabProg={});
+  const sec=full*60/(metTempo()*B.mult)/ticks,T0=t0-off0*sec,segEnd=t0+(end0-off0)*sec,PG=(MET.tabProg&&typeof MET.tabProg=='object')?MET.tabProg:(MET.tabProg={});
   list.forEach(([ti,trk,c,nb])=>{const view=c<0,vol=tabTrackVol(ex,ti);
   // the instrument: drums on the drum channel; the track you view can use the tab window's Sound; the rest as in the file
   const prog=trk.perc?0:view?(ex.tabProgram??trk.program):trk.program;
   for(const ch of view?[0,1,2,3,4,5,6,7]:[c])if(PG[ch]!==prog){PG[ch]=prog;MET.tabOut.push([r(t0-.003),2,ch,prog,0])}
-  nb.forEach(([tk,d,key,vel0,sch,tin,tout,bends,vib])=>{const ch=view?sch:c,vel=Math.min(1,vel0*vol),a=t0+tk*sec,k=ch+':'+key,on=!(tin&&goOn.has(k));
+  nb.forEach(([tk,d,key,vel0,sch,tin,tout,bends,vib])=>{const ch=view?sch:c,vel=Math.min(1,vel0*vol),a=T0+tk*sec,k=ch+':'+key,on=!(tin&&goOn.has(k));
     if(on){MET.tabOut.push([r(a-.001),3,ch,0,bends&&bends[0][0]<=tk+1?bends[0][1]:0],[r(a),0,ch,key,vel])}
     // bends glide from point to point, hammer-ons and pull-offs step, vibrato wobbles: the pitch every ~12 ms
     if(bends||vib){const pts=bends||[],at=t=>{let v=null;for(let i=0;i<pts.length;i++){const [k0,v0]=pts[i];if(k0>t)break;const nx=pts[i+1];
@@ -2011,9 +2034,9 @@ function playTabBar(B,t0){const ex=exById(T.ex);
       // a note carried on from the bar before keeps the bend it had there
       const CB=MET.chB||(MET.chB={});let prev=null,base0=on?(bends&&bends[0][0]<=tk+1?bends[0][1]:0):(CB[ch]||0);
       [...ts].sort((x,y)=>x-y).forEach(t=>{const bv=at(t);if(bv==null&&!vib)return;const bb=bv??base0;CB[ch]=bb;const v=Math.round((bb+wob(t))*1000)/1000;
-        if(v!==prev){MET.tabOut.push([r(t0+t*sec),3,ch,0,v]);prev=v}})}
+        if(v!==prev&&(!part||T0+t*sec<segEnd)){MET.tabOut.push([r(T0+t*sec),3,ch,0,v]);prev=v}})}
     else if(on)(MET.chB||(MET.chB={}))[ch]=0;
-    if(tout)MET.ring[k]=[ch,key];else MET.tabOut.push([r(a+Math.max(.03,d*sec*.97)),1,ch,key,0])})})}
+    if(tout&&!part)MET.ring[k]=[ch,key];else MET.tabOut.push([r(part?Math.min(a+Math.max(.03,d*sec*.97),segEnd-.002):a+Math.max(.03,d*sec*.97)),1,ch,key,0])})})}
 function tabVolSend(){if(STUDIO_APP)studioSend({action:'tabVol',v:+(MC().tabVol??.8)})}
 function setHearTab(ex,on){ex.tabSound=on;save();if(ex.id==T.ex&&MET.on&&MET.eng)tabNow(ex);
   if(ex.id==T.ex&&!usesMet(ex)){if(MET.on&&!metClock(ex))metHalt();else if(!MET.on&&metClock(ex)&&running())metStart()}   // Metronome off: the clock runs only for the tab
@@ -2073,7 +2096,7 @@ function metPump(){
     const gr=(CURVE.on||CURVE.hold)&&CURVE.counting;
     if(gr||CURVE.on&&CURVE.first){if(gr&&i%sub==0)readyClick(MET.next,i==0)}
     else if(!tabDrums(exById(T.ex)))for(const v of VK(P))if(P[v][pi])voice(v,MET.next);
-    MET.q.push({i,gi:o==null?null:o+i,t:MET.next,g:gr,tb:B&&!gr?B.bar:-1,f:i/n,sub,B:!!B,bpm:metTempo()*(B?B.tr:1)});MET.next+=dur;MET.step=(i+1)%n}
+    const bi=B&&B.b0&&!gr?B.b0*sub+i:i;MET.q.push({i:bi,gi:o==null?null:o+i,t:MET.next,g:gr,tb:B&&!gr?B.bar:-1,f:B&&!gr?bi/((B.full||B.beats)*sub):i/n,sub,B:!!B,bpm:metTempo()*(B?B.tr:1)});MET.next+=dur;MET.step=(i+1)%n}
   if(MET.eng)engFlush()}
 function metDraw(){
   if(!MET.on)return;const now=MET.eng?engNow()-ENG.lat:actx.currentTime;let cur=null;
