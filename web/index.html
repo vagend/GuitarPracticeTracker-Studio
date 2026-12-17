@@ -1635,11 +1635,23 @@ function tabFromWindow(m){if(!m||!m.type)return;
   if(m.type=='sel'){ex.tabSel=m.from==null?null:{from:m.from,to:m.to};save();if(CURVE.on&&tabOn(ex))CURVE.len=tabLen(ex);render();if(ex.id==T.ex)renderMet()}
   else if(m.type=='track'){ex.tabTrack=m.track|0;save();if(ex.id==T.ex&&MET.on&&MET.eng)tabNow(ex)}
   else if(m.type=='tabProg'){if(m.p==null)delete ex.tabProgram;else ex.tabProgram=m.p|0;save();if(ex.id==T.ex&&MET.on&&MET.eng)tabNow(ex)}   // the tab window's Sound
+  else if(m.type=='from')tabFrom(ex,m.bar|0)
   else if(m.type=='tabMix'){const M2=ex.tabMix||(ex.tabMix={}),s=M2[m.i]||(M2[m.i]={});if(m.on!=null)s.on=!!m.on;if(m.vol!=null)s.vol=+m.vol;save();
     if(m.on!=null&&ex.id==T.ex&&MET.on&&MET.eng)tabNow(ex)}   // a track switched on or off: at once; a volume: from the next note
   else if(m.type=='edit'){if(STUDIO_APP&&ex.tab.path)studioSend({action:'tabEdit',path:ex.tab.path})}
   else if(m.type=='sound'){const on=!hearTab(ex);if(on&&!tabOn(ex)){ex.useTab=true;TABPTR=null;if(ex.id==T.ex)renderMet()}setHearTab(ex,on)}}
 addEventListener('message',e=>{if(TABWIN.w&&e.source===TABWIN.w)tabFromWindow(e.data)});
+// a plain click on a bar in the tab window: play from there. Playing: go there now. Stopped: Play starts there.
+// A bar outside the selected bars clears the selection (the whole tab plays); during the tempo ladder it has to be inside it.
+function tabFrom(ex,i){if(!ex||ex.id!=T.ex||ex.trainer||!ex.tab||!ex.tab.info)return;i=Math.max(0,Math.min(ex.tab.info.bars-1,i));
+  if(!tabOn(ex)){ex.useTab=true;TABPTR=null;save();render()}
+  const C=CURVE,lad=C.on||(C.hold&&C.ex==T.ex),s=tabSel(ex);
+  if(lad){if(i<s.from||i>s.to){toast('During the tempo ladder, click a bar inside the selected bars');return}
+    if(!MET.on||C.paused||C.counting||C.first||C.resume||C.jump)return;C.bar=i-s.from}   // the next bar counted is this one
+  else if(i<s.from||i>s.to){ex.tabSel=null;save();tabSend({type:'selSet',from:null,to:null});render()}
+  if(MET.on){engClear();MET.step=0;MET.q=[];MET.bar=null;MET.pBar=null;if(!lad)TABPTR=i;MET.next=mNow()+(MET.eng?.15:.08)}
+  else{MET.from={ex:ex.id,bar:i};tabPos(i,0)}
+  renderMet()}
 try{if(window.__JUCE__&&window.__JUCE__.backend)window.__JUCE__.backend.addEventListener('studioTab',m=>tabFromWindow(m))}catch(e){}
 $('#openTab').onclick=openTab;
 $('#stTabCol').onchange=e=>{D.settings.tabColors=e.target.value;save();tabTheme()};
@@ -2081,7 +2093,7 @@ function lightStep(i,q){MET.lit.forEach(e=>e.classList.remove('now'));const M=MC
 function metStart(){
   if(!metClock(exById(T.ex)))return;   // metronome switched off for this exercise (and no tab to hear): no clicks and no beat lights
   const a=audio(),eng=engReady();if(!a&&!eng)return;MET.eng=eng;if(eng)engSyncSamples();else loadSamples();
-  MET.on=true;MET.step=0;MET.pbar=-1;MET.next=mNow()+(eng?.15:.08);MET.q=[];TABPTR=null;MET.bar=null;MET.tabProg=null;MET.ring={};MET.tabLast=null;
+  MET.on=true;MET.step=0;MET.pbar=-1;MET.next=mNow()+(eng?.15:.08);MET.q=[];TABPTR=MET.from&&MET.from.ex==T.ex?MET.from.bar:null;MET.from=null;MET.bar=null;MET.tabProg=null;MET.ring={};MET.tabLast=null;
   if(eng){const ex=exById(T.ex);if(hearTab(ex))tabNotes(ex);tabVolSend()}
   if(!MET.w){try{MET.w=new Worker(URL.createObjectURL(new Blob(["let t=null;onmessage=e=>{clearInterval(t);if(e.data=='start')t=setInterval(()=>postMessage(0),25)}"],{type:'text/javascript'})));MET.w.onmessage=metPump}catch(e){MET.w=null}}
   if(MET.w)MET.w.postMessage('start');else MET.iv=setInterval(metPump,25);

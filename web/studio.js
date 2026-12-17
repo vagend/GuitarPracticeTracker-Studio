@@ -7,6 +7,10 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.5', 'Dec 17, 2026', [
+    'Tab window: click a bar to play from there. While playing, Studio goes there right away; when stopped, Play starts there. Clicking outside the selected bars clears the selection, so the whole tab plays. During the tempo ladder, click inside the selected bars.',
+    'Tab window: hold S and click or drag to select bars to loop. Let go of S and clicks play from a bar again. The Select bars button still works without S.',
+  ]],
   ['0.9.4', 'Dec 16, 2026', [
     'Hear tab plays the whole band: bass, drums and the tab\u2019s other tracks, with the MuseScore sounds, out your interface in time with the metronome. The track you\u2019re viewing (your part) starts off so you can play it yourself. Choose which tracks play, and their volumes, with Tracks in the tab window. While the tab\u2019s drums play, the metronome keeps quiet, except the count-in.',
     'Metronome: the gold rings on the beat numbers are gone. The circles just number the beats and light up the one playing.',

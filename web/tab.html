@@ -10,7 +10,8 @@
                                transport (playing or not, and whether Stop does anything), sound (Hear tab on or off)
        to the practice page:   ready, sel (the bars you selected), track (the track you picked),
                                transport (Play/Pause or Stop pressed here), edit (Edit pressed here), sound (🔊 pressed here),
-                               tabMix (a track switched on or off, or its volume, in Tracks)    -->
+                               tabMix (a track switched on or off, or its volume, in Tracks),
+                               from (a plain click on a bar: play from there)    -->
 <style>
 :root{--bg:#0d0a07;--card:#17120c;--fg:#f1e6d2;--mut:#a8977a;--line:#3a2c1a;--acc:#d4a64a;--accfg:#1a1205}
 *{box-sizing:border-box}
@@ -51,7 +52,7 @@ body.paper .sel{background:rgba(212,166,74,.28)}
   <button id="sound" title="Hear the tab: Studio plays it with the metronome" hidden>🔊</button><input type="range" id="tvol" min="0" max="1.5" step="0.05" title="Tab volume" aria-label="Tab volume" hidden><select id="tsnd" title="The sound Studio plays the track you’re viewing with" aria-label="Tab sound" hidden></select><button id="mixb" title="Which tracks Studio plays: bass, drums and the others" hidden>Tracks ▾</button>
   <b id="title">Tab</b><span class="st" id="tech"></span><span class="sp"></span>
   <button id="edit" disabled>✎ Edit in tab editor</button>
-  <button id="pick" title="Then click a bar, or drag across bars, to choose what the tempo ladder plays (shortcut: S)" aria-keyshortcuts="S"><u>S</u>elect bars</button>
+  <button id="pick" title="Then click a bar, or drag across bars, to choose what the tempo ladder plays. Or hold S and click or drag" aria-keyshortcuts="S"><u>S</u>elect bars</button>
   <button id="clear" disabled>Clear selection</button>
   <select id="track" hidden aria-label="Track"></select>
   <select id="view" aria-label="View"><option value="tab">Tab only</option><option value="both">Tab + notation</option></select>
@@ -122,20 +123,26 @@ function barAt(x,y){let best=-1,bd=1e9;S.bars.forEach((b,i)=>{if(!b)return;
 function drawMarks(){const m=$('marks');m.innerHTML='';const s=selRange();if(!s)return;
   for(let i=s.from;i<=s.to;i++){const b=S.bars[i];if(!b)continue;const d=document.createElement('div');d.className='sel';
     d.style.cssText='left:'+(b.x+8)+'px;top:'+(b.y+8)+'px;width:'+b.w+'px;height:'+b.h+'px';m.appendChild(d)}}
-// Choosing bars takes a click on Select bars first, so a stray click on the tab never changes them.
+// Choosing bars takes holding S (or Select bars) first, so a plain click on the tab never changes them:
+// a plain click moves the play position to that bar instead.
 // After you click or drag once (Shift+click extends), it goes back to normal. Esc cancels.
 let drag=null,picking=false;
-function setPicking(on){picking=on;$('pick').classList.toggle('on',on);$('pick').innerHTML=on?'Click or drag bars…':'<u>S</u>elect bars';document.body.classList.toggle('picking',on)}
+function setPicking(on){picking=on;$('pick').classList.toggle('on',on);$('pick').innerHTML=on?'Click or drag bars…':'<u>S</u>elect bars';$('at').title=on?'':'Click a bar to play from there. Hold S and click or drag to select bars to practice';document.body.classList.toggle('picking',on)}
 $('pick').onclick=()=>setPicking(!picking);
 addEventListener('keydown',e=>{if(e.key=='Escape'&&picking)setPicking(false)});
-// S: Select bars (as the underlined S on the button shows)
+// S: hold it and click or drag bars to select them (the underlined S on the button); let go and clicks play from a bar
 addEventListener('keydown',e=>{if(e.key.toLowerCase()=='s'&&e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(SELECT|TEXTAREA|INPUT)$/.test(e.target.tagName)){e.preventDefault();return}   // held down: no Mac beep
-  if(e.key.toLowerCase()!='s'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(SELECT|TEXTAREA)$/.test(e.target.tagName)||(e.target.tagName=='INPUT'&&e.target.type!='range')||$('pick').disabled||$('wrap').hidden)return;e.preventDefault();setPicking(!picking)});
+  if(e.key.toLowerCase()!='s'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(SELECT|TEXTAREA)$/.test(e.target.tagName)||(e.target.tagName=='INPUT'&&e.target.type!='range')||$('pick').disabled||$('wrap').hidden)return;e.preventDefault();S.held=true;setPicking(true)});
+addEventListener('keyup',e=>{if(e.key.toLowerCase()!='s'||!S.held)return;S.held=false;if(!drag)setPicking(false)});
+addEventListener('blur',()=>{if(S.held){S.held=false;if(!drag)setPicking(false)}});
+// a plain click: play from that bar (Studio moves there now, or starts there when you press Play)
+$('at').addEventListener('pointerdown',e=>{if(e.button!==0||!S.bars.length||picking||!S.ex)return;const r=$('at').getBoundingClientRect(),i=barAt(e.clientX-r.left,e.clientY-r.top);if(i<0)return;
+  send({type:'from',ex:S.ex,bar:i})});
 $('at').addEventListener('pointerdown',e=>{if(e.button!==0||!S.bars.length||!picking)return;const r=$('at').getBoundingClientRect(),i=barAt(e.clientX-r.left,e.clientY-r.top);if(i<0)return;
   const cur=selRange();drag={a:e.shiftKey&&cur?cur.from:i};S.sel={from:Math.min(drag.a,i),to:Math.max(drag.a,i)};drawMarks();status();$('at').setPointerCapture(e.pointerId)});
 $('at').addEventListener('pointermove',e=>{if(!drag)return;const r=$('at').getBoundingClientRect(),i=barAt(e.clientX-r.left,e.clientY-r.top);if(i<0)return;
   const s={from:Math.min(drag.a,i),to:Math.max(drag.a,i)};if(!S.sel||s.from!=S.sel.from||s.to!=S.sel.to){S.sel=s;drawMarks();status()}});
-const endDrag=()=>{if(!drag)return;drag=null;setPicking(false);const s=selRange();send({type:'sel',ex:S.ex,from:s?s.from:null,to:s?s.to:null})};
+const endDrag=()=>{if(!drag)return;drag=null;setPicking(!!S.held);const s=selRange();send({type:'sel',ex:S.ex,from:s?s.from:null,to:s?s.to:null})};
 $('at').addEventListener('pointerup',endDrag);$('at').addEventListener('pointercancel',endDrag);
 $('clear').onclick=()=>{S.sel=null;drawMarks();status();send({type:'sel',ex:S.ex,from:null,to:null})};
 function cursor(bar,frac){const c=$('cur'),b=S.bars[bar];if(bar<0||!b){c.style.display='none';return}
@@ -189,6 +196,7 @@ function onMsg(m){if(!m||!m.type)return;
   else if(m.type=='theme'){setColors(m.colors);render()}
   else if(m.type=='transport')transport(m)
   else if(m.type=='sound')sound(m.on,m.can,m.vol)
+  else if(m.type=='selSet'){S.sel=m.from==null?null:{from:m.from,to:m.to};drawMarks();status()}
   else if(m.type=='none'){S.score=null;S.ex=null;$('edit').disabled=true;$('tech').textContent='';setPicking(false);$('title').textContent=m.name||'Tab';showMsg('This exercise has no tab. Add one in Edit exercise.')}}
 if(isJuce)window.__JUCE__.backend.addEventListener('tab',onMsg);else addEventListener('message',e=>onMsg(e.data));
 addEventListener('beforeunload',()=>send({type:'closed'}));
