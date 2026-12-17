@@ -1615,9 +1615,9 @@ function tabBarStart(){const ex=exById(T.ex);if(!tabOn(ex))return null;const I=e
   else{MET.free=false;if(TABPTR==null||TABPTR>s.to||TABPTR<s.from)TABPTR=s.from;b=TABPTR++}
   if(!MET.free)b=Math.min(s.to,Math.max(s.from,b));
   const [num,den]=I.ts[b]||[4,4],base=I.tempo||120,t=I.tempos[b]||base;
-  // a chunk's count-in: as many beats as the chunk loops (clicks only)
-  if(s.cs&&(CURVE.on||CURVE.hold&&CURVE.ex==T.ex)&&CURVE.counting){const cb=chunkBeats(ex),sb=den>=8?Math.max(1,Math.round(M.sub/2)):M.sub;
-    return{bar:s.from,beats:cb,full:cb,b0:0,sub:sb,pat:{},off:null,mult:(t/base)*(den/4),tr:t/base,nlo:-1,nhi:1e12}}
+  // a chunk's count-in: one full bar of the chunk's first bar (clicks only), then the chunk right away
+  if(s.cs&&(CURVE.on||CURVE.hold&&CURVE.ex==T.ex)&&CURVE.counting){const sb=den>=8?Math.max(1,Math.round(M.sub/2)):M.sub;
+    return{bar:s.from,beats:num,full:num,b0:0,sub:sb,pat:{},off:null,mult:(t/base)*(den/4),tr:t/base,nlo:-1,nhi:1e12}}
   // x/8 bars click on every eighth note; the subdivision under each click halves to match
   const sub=den>=8?Math.max(1,Math.round(M.sub/2)):M.sub;
   let pat=M.pat,off=null;
