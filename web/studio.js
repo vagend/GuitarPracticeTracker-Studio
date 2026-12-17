@@ -8,7 +8,7 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.5', 'Dec 17, 2026', [
-    'Tab window: click a bar to play from there. While playing, Studio goes there right away; when stopped, Play starts there. Clicking outside the selected bars clears the selection, so the whole tab plays. During the tempo ladder, click inside the selected bars.',
+    'Tab window: click a bar to play from there. While playing, Studio goes there right away; when stopped, Play starts there. The selected bars (your loop) stay as they are: from a bar before the loop it plays on into the loop; from a bar after it, to the end of the tab and then the loop. Only holding S changes the loop. During the tempo ladder, click inside the loop.',
     'Tab window: hold S and click or drag to select bars to loop. Let go of S and clicks play from a bar again. The Select bars button still works without S.',
   ]],
   ['0.9.4', 'Dec 16, 2026', [

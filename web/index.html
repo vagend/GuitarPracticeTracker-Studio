@@ -1597,8 +1597,10 @@ function tabDesc(t){const i=t.info,fmt=t.kind=='tex'?'typed':(t.name.split('.').
 let TABPTR=null;const TABPAT={};
 function tabBarStart(){const ex=exById(T.ex);if(!tabOn(ex))return null;const I=ex.tab.info,s=tabSel(ex),M=MC();let b;
   if(CURVE.on||CURVE.hold&&CURVE.ex==T.ex){b=(CURVE.counting||CURVE.first)?s.from:s.from+Math.max(0,(CURVE.bar||1)-1)}
-  else{if(TABPTR==null||TABPTR>s.to||TABPTR<s.from)TABPTR=s.from;b=TABPTR++}
-  b=Math.min(s.to,Math.max(s.from,b));
+  // after a click on a bar outside the loop: play on from there (to the end of the tab), then into the loop
+  else if(MET.free&&TABPTR!=null&&TABPTR<I.bars&&(TABPTR<s.from||TABPTR>s.to))b=TABPTR++;
+  else{MET.free=false;if(TABPTR==null||TABPTR>s.to||TABPTR<s.from)TABPTR=s.from;b=TABPTR++}
+  if(!MET.free)b=Math.min(s.to,Math.max(s.from,b));
   const [num,den]=I.ts[b]||[4,4],base=I.tempo||120,t=I.tempos[b]||base;
   // x/8 bars click on every eighth note; the subdivision under each click halves to match
   const sub=den>=8?Math.max(1,Math.round(M.sub/2)):M.sub;
@@ -1642,15 +1644,16 @@ function tabFromWindow(m){if(!m||!m.type)return;
   else if(m.type=='sound'){const on=!hearTab(ex);if(on&&!tabOn(ex)){ex.useTab=true;TABPTR=null;if(ex.id==T.ex)renderMet()}setHearTab(ex,on)}}
 addEventListener('message',e=>{if(TABWIN.w&&e.source===TABWIN.w)tabFromWindow(e.data)});
 // a plain click on a bar in the tab window: play from there. Playing: go there now. Stopped: Play starts there.
-// A bar outside the selected bars clears the selection (the whole tab plays); during the tempo ladder it has to be inside it.
+// The selected bars (the loop) stay: from a bar outside them it plays on until it reaches the loop (or the end of the tab,
+// then the loop). During the tempo ladder the bar has to be inside the loop.
 function tabFrom(ex,i){if(!ex||ex.id!=T.ex||ex.trainer||!ex.tab||!ex.tab.info)return;i=Math.max(0,Math.min(ex.tab.info.bars-1,i));
   if(!tabOn(ex)){ex.useTab=true;TABPTR=null;save();render()}
   const C=CURVE,lad=C.on||(C.hold&&C.ex==T.ex),s=tabSel(ex);
   if(lad){if(i<s.from||i>s.to){toast('During the tempo ladder, click a bar inside the selected bars');return}
     if(!MET.on||C.paused||C.counting||C.first||C.resume||C.jump)return;C.bar=i-s.from}   // the next bar counted is this one
-  else if(i<s.from||i>s.to){ex.tabSel=null;save();tabSend({type:'selSet',from:null,to:null});render()}
-  if(MET.on){engClear();MET.step=0;MET.q=[];MET.bar=null;MET.pBar=null;if(!lad)TABPTR=i;MET.next=mNow()+(MET.eng?.15:.08)}
-  else{MET.from={ex:ex.id,bar:i};tabPos(i,0)}
+  const free=!lad&&(i<s.from||i>s.to);
+  if(MET.on){engClear();MET.step=0;MET.q=[];MET.bar=null;MET.pBar=null;if(!lad){TABPTR=i;MET.free=free}MET.next=mNow()+(MET.eng?.15:.08)}
+  else{MET.from={ex:ex.id,bar:i,free};tabPos(i,0)}
   renderMet()}
 try{if(window.__JUCE__&&window.__JUCE__.backend)window.__JUCE__.backend.addEventListener('studioTab',m=>tabFromWindow(m))}catch(e){}
 $('#openTab').onclick=openTab;
@@ -2093,7 +2096,7 @@ function lightStep(i,q){MET.lit.forEach(e=>e.classList.remove('now'));const M=MC
 function metStart(){
   if(!metClock(exById(T.ex)))return;   // metronome switched off for this exercise (and no tab to hear): no clicks and no beat lights
   const a=audio(),eng=engReady();if(!a&&!eng)return;MET.eng=eng;if(eng)engSyncSamples();else loadSamples();
-  MET.on=true;MET.step=0;MET.pbar=-1;MET.next=mNow()+(eng?.15:.08);MET.q=[];TABPTR=MET.from&&MET.from.ex==T.ex?MET.from.bar:null;MET.from=null;MET.bar=null;MET.tabProg=null;MET.ring={};MET.tabLast=null;
+  MET.on=true;MET.step=0;MET.pbar=-1;MET.next=mNow()+(eng?.15:.08);MET.q=[];TABPTR=MET.from&&MET.from.ex==T.ex?MET.from.bar:null;MET.free=!!(TABPTR!=null&&MET.from.free);MET.from=null;MET.bar=null;MET.tabProg=null;MET.ring={};MET.tabLast=null;
   if(eng){const ex=exById(T.ex);if(hearTab(ex))tabNotes(ex);tabVolSend()}
   if(!MET.w){try{MET.w=new Worker(URL.createObjectURL(new Blob(["let t=null;onmessage=e=>{clearInterval(t);if(e.data=='start')t=setInterval(()=>postMessage(0),25)}"],{type:'text/javascript'})));MET.w.onmessage=metPump}catch(e){MET.w=null}}
   if(MET.w)MET.w.postMessage('start');else MET.iv=setInterval(metPump,25);
