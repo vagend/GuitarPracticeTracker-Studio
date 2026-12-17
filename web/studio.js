@@ -7,6 +7,9 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.7', 'Dec 17, 2026', [
+    'Exercise folder: your own metronome sounds go along with the exercises (5 MB each at most), so a pattern doesn\u2019t show missing sounds in the other app; it adds the sound to your sounds there. Sounds from your sound folders work too: the other app adds that sound folder.'
+  ]],
   ['0.9.6', 'Dec 17, 2026', [
     'Exercise folder (Settings): keep your exercises and routines as files in a folder you choose. Point the Test app and the regular app at the same folder and they share them; a change in one shows up in the other within a few seconds. When you choose the folder, Studio asks whether to move the exercises you already have into it. Your practice log stays in each app.',
     'Chunking: hold S and drag across notes in the tab window to loop just that chunk. It loops in whole beats (from the beat your first note is in to the end of the beat your last note ends in), so the click stays steady, and only the notes you picked play. The label shows the chunk, the notes and how many beats it loops. The tempo ladder works on a chunk like on bars; its count-in is one full bar, then the chunk starts right away.',

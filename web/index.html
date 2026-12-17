@@ -2683,7 +2683,22 @@ function exfUids(){const seen=new Set();
   for(const r of routines()){if(!r.uid||seen.has(r.uid))r.uid=exfUid();seen.add(r.uid)}}
 // what goes in an exercise's file: the exercise without what's per app (its id, routine-only state); while a
 // routine's schedule is on it, its own schedule
-function exfExObj(e){const o=clone(e);for(const k of['id','pool','poolSched','local','uid','trainer','mod'])delete o[k];
+// Your own sounds have per-app ids (u1, u2…), so a file names them by file and name ('o:' + file + '|' + name) and
+// carries the sound itself (5 MB at most); the other app finds the same sound or adds it. Folder sounds name their
+// folder, which the other app adds to its sound folders.
+function exfRows(o,f){const c=o&&o.metPat&&o.metPat.custom;if(c&&Array.isArray(c.rows))c.rows=c.rows.map(f)}
+function exfSndOut(id){if(id.startsWith('gone:')){const [n,f]=id.slice(5).split('|');return'o:'+(f||'')+'|'+(n||'')}
+  if(!isOwn(id))return id;const x=(MC().extra||{})[id];return x?'o:'+(x.file||'')+'|'+(x.name||''):id}
+function exfSndIn(id,sounds){
+  if(id.startsWith('f:')){const d=fparse(id).dir;if(d&&!folders().includes(d)){folders().push(d);studioSend({action:'listFolder',path:d})}return id}
+  if(!id.startsWith('o:'))return id;
+  const t=id.slice(2),i=t.indexOf('|'),file=t.slice(0,i),name=t.slice(i+1),M=MC();M.extra=M.extra||{};
+  const have=Object.entries(M.extra).find(([k,u])=>isOwn(k)&&(u.file||'')==file&&(u.name||'')==name);if(have)return have[0];
+  const sd=sounds&&sounds[id];
+  if(sd&&sd.data){const slot=newOwnId();M.extra[slot]={name,file};if(sd.hat!=null){M.hat=M.hat||{};M.hat[slot]=!!sd.hat}
+    try{IDB.put(slot,bytesFromB64(sd.data).buffer).then(()=>{delete SAMP[slot];delete MET.sent[slot]}).catch(()=>{})}catch(e){}return slot}
+  return'gone:'+name.replace(/\|/g,' ')+'|'+file}
+function exfExObj(e){const o=clone(e);for(const k of['id','pool','poolSched','local','uid','trainer','mod'])delete o[k];exfRows(o,exfSndOut);
   if(e.poolSched){o.days=(e.poolSched.days||[]).slice();o.timeGoal=e.poolSched.timeGoal??null}return o}
 function exfRtObj(r){return{name:r.name,ex:r.ex.map(x=>{const e=exById(x.id);return e&&e.uid&&!e.local?{uid:e.uid,days:(x.days||[]).slice(),timeGoal:x.timeGoal??null}:null}).filter(Boolean)}}
 function exfFile(st,kind,uid,name){const used=new Set([...Object.entries(st.ex),...Object.entries(st.rt)].filter(([u])=>u!=uid).map(([,c])=>c.file.toLowerCase()));
@@ -2693,10 +2708,17 @@ function exfFile(st,kind,uid,name){const used=new Set([...Object.entries(st.ex),
 function exfSoon(){if(!exfPath()||!EXF.loaded)return;clearTimeout(EXF.timer);EXF.timer=setTimeout(exfWrite,600)}
 // write what changed here; delete the files of what was deleted here
 function exfWrite(){const p=exfPath();if(!p||!EXF.loaded||EXF.err)return;exfUids();const st=exfSt(),seenE=new Set(),seenR=new Set();
+  const own=Object.entries(MC().extra||{}).filter(([k])=>isOwn(k));
   const put=(kind,uid,name,obj,mod,tag)=>{const h=exfHash(JSON.stringify(obj)),c=st[kind][uid],file=exfFile(st,kind,uid,name);
     if(c&&c.h==h&&c.file==file)return false;
-    studioSend({action:'exFolderWrite',path:p,name:file,text:JSON.stringify({gpStudio:tag,fmt:EXF_FMT,uid,mod,[tag]:obj},null,1)});
-    if(c&&c.file&&c.file.toLowerCase()!=file.toLowerCase())studioSend({action:'exFolderDelete',path:p,name:c.file});
+    const old=c&&c.file&&c.file.toLowerCase()!=file.toLowerCase()?c.file:null;
+    (async()=>{const sounds={},c2=obj.metPat&&obj.metPat.custom;
+      for(const id of new Set(c2&&c2.rows||[])){if(!id.startsWith('o:'))continue;const k=own.find(([,u])=>'o:'+(u.file||'')+'|'+(u.name||'')==id);if(!k)continue;
+        let data=null;try{const buf=await IDB.get(k[0]);if(buf&&buf.byteLength<=5*1024*1024)data=b64FromBytes(new Uint8Array(buf))}catch(e){}
+        sounds[id]={hat:isHat(k[0]),data}}
+      const o={gpStudio:tag,fmt:EXF_FMT,uid,mod,[tag]:obj};if(Object.keys(sounds).length)o.sounds=sounds;
+      studioSend({action:'exFolderWrite',path:p,name:file,text:JSON.stringify(o,null,1)});
+      if(old)studioSend({action:'exFolderDelete',path:p,name:old})})();
     st[kind][uid]={h,file};return true};
   let dirty=false;
   for(const e of D.exercises){if(e.trainer||e.local)continue;seenE.add(e.uid);const o=exfExObj(e),c=st.ex[e.uid];
@@ -2709,9 +2731,10 @@ function exfWrite(){const p=exfPath();if(!p||!EXF.loaded||EXF.err)return;exfUids
 // read the folder (only files that changed come with their text)
 function exfRead(then){const p=exfPath();if(!p||EXF.busy)return;EXF.busy=true;EXF.cb=then||null;
   studioSend({action:'exFolderRead',path:p,known:EXF.known});setTimeout(()=>{EXF.busy=false},15000)}
-function exfApplyEx(e,src,mod){const keep={id:e.id,uid:e.uid,pool:e.pool,poolSched:e.poolSched},days=e.days,tg=e.timeGoal;
+function exfApplyEx(e,src,mod,sounds){const keep={id:e.id,uid:e.uid,pool:e.pool,poolSched:e.poolSched},days=e.days,tg=e.timeGoal;
   for(const k of Object.keys(e))delete e[k];Object.assign(e,clone(src),{id:keep.id,uid:keep.uid,mod});if(keep.pool!=null)e.pool=keep.pool;
   if(keep.poolSched){e.poolSched={days:(src.days||[]).slice(),timeGoal:src.timeGoal??null};e.days=days;e.timeGoal=tg}
+  exfRows(e,id=>exfSndIn(id,sounds));
   if(e.technique&&!D.techniques.includes(e.technique))D.techniques.push(e.technique)}
 function exfGot(m){EXF.busy=false;if(m.path!=exfPath())return;
   if(m.error){EXF.err=m.error;renderExfIf();return}EXF.err='';
@@ -2730,8 +2753,8 @@ function exfGot(m){EXF.busy=false;if(m.path!=exfPath())return;
     if(!e&&EXF.link){e=D.exercises.find(x=>!x.trainer&&!x.local&&!st.ex[x.uid]&&exfKey(x)==exfKey(o.exercise));if(e)e.uid=b.uid}
     if(e&&e.local)continue;
     if(e){const mine=exfHash(JSON.stringify(exfExObj(e)));if(c&&mine!=c.h&&(e.mod||0)>(+o.mod||0))continue;   // yours is newer: it gets written
-      if(mine!=h){exfApplyEx(e,o.exercise,+o.mod||0);changed=true}}
-    else{const n=Object.assign(clone(o.exercise),{id:nextId(),uid:b.uid,mod:+o.mod||0});delete n.pool;delete n.poolSched;delete n.local;n.trainer=false;
+      if(mine!=h){exfApplyEx(e,o.exercise,+o.mod||0,o.sounds);changed=true}}
+    else{const n=Object.assign(clone(o.exercise),{id:nextId(),uid:b.uid,mod:+o.mod||0});delete n.pool;delete n.poolSched;delete n.local;n.trainer=false;exfRows(n,id=>exfSndIn(id,o.sounds));
       D.exercises.push(n);if(n.technique&&!D.techniques.includes(n.technique))D.techniques.push(n.technique);changed=true}
     st.ex[b.uid]={h,file:f.name}}
   // routines after exercises (they name exercises by uid)
