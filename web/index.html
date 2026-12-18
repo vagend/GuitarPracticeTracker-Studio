@@ -519,7 +519,7 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
       <select id="rtSel" aria-label="Routine" title="Show all your exercises, or a routine"></select>
       <button id="rtForget" class="linkish" title="Take this routine off the list (its file stays where you saved it)" hidden>✕</button>
       <span class="sp"></span>
-      <span class="sub" id="exSelN"></span><button id="rtAdd" hidden title="Add the selected exercises to your exercises">Add to my exercises</button><button id="rtSave" hidden>Save as routine…</button><button id="exShare" title="Share the ticked exercises, or the routine you have open, as a file anyone can load">Share…</button>
+      <span class="sub" id="exSelN"></span><button id="rtAdd" hidden title="Add the selected exercises to your exercises">Add to my exercises</button><button id="exEditMany" hidden title="Change things the ticked exercises have in common, such as their days and time goal">Edit…</button><button id="rtSave" hidden>Save as routine…</button><button id="exShare" title="Share the ticked exercises, or the routine you have open, as a file anyone can load">Share…</button>
       <label class="sub row" style="gap:6px"><input type="checkbox" id="showArch"> Show archived</label>
       <button id="exLoad" title="Load exercises or a routine someone shared with you (a file made with Share… or Save as routine…)">Load shared…</button><button id="addEx" class="primary">+ Add exercise</button>
     </div>
@@ -1270,7 +1270,7 @@ if(!D.settings.rtSchedOne){D.exercises.forEach(e=>{delete e.poolSched});
 // save once the page has finished loading: save() uses things defined further down (it stopped the page loading)
 if(!D.settings.poolJoined){D.exercises.forEach(e=>{if(e.pool===false)delete e.pool});D.settings.poolJoined=1;setTimeout(save)}
 function exShown(e){if(!e)return false;if(e.trainer)return !e.archived;const R=activeRoutine();return R?inRoutine(e,R):!e.archived&&e.pool!==false}
-function renderPicks(){const n=EXPICK.size;$('#exSelN').textContent=n?n+' selected':'';$('#rtSave').hidden=!n;
+function renderPicks(){const n=EXPICK.size;$('#exSelN').textContent=n?n+' selected':'';$('#rtSave').hidden=!n;$('#exEditMany').hidden=n<2;
   $('#rtAdd').hidden=![...EXPICK].some(id=>(exById(id)||{}).pool===false);
   const a=$('#exAll');if(a){const cs=$$('#exTable [data-pick]');a.checked=cs.length>0&&cs.every(c=>c.checked)}}
 function renderRtSel(){const R=activeRoutine();
@@ -1317,6 +1317,64 @@ async function routineFile(ids,name,kind){const plugs=await exPlugins(ids);
     sounds[id]={name:sndName(id).replace(/ \(missing\)$/,''),file,hat:isHat(id),data}}
   const suffix=kind=='routine'?' (routine)':ids.length==1?' (exercise)':' (exercises)';
   return{fn:name.replace(/[\\/:*?"<>|]+/g,' ').trim()+suffix+'.json',text:JSON.stringify({guitarPracticeRoutine:1,name,made:new Date().toISOString().slice(0,10),exercises:exs,sounds},null,1)}}
+// ---- Edit… for several ticked exercises: each field starts as their shared value, or empty and "mixed"; only the
+// fields you change are set on all of them, the rest stay as each one has it ----
+$('#exEditMany').onclick=()=>editMany([...EXPICK].map(exById).filter(e=>e&&!e.trainer));
+function editMany(exs){if(exs.length<2)return;
+  const same=f=>{const v=exs.map(f),a=JSON.stringify(v[0]);return v.every(x=>JSON.stringify(x)==a)?{v:v[0]}:null};
+  const mixed=f=>[...new Set(exs.map(e=>{const v=f(e);return v==null||v===''?'none':String(v)}))].join(', ');
+  const d=document.createElement('dialog');d.id='dlgMany';d.className='askdlg';d.style.width='min(620px,94vw)';
+  const nf=(id,label,f,ph)=>{const s=same(f);return'<label class="f">'+label+'<input id="'+id+'" type="number" min="0" step="any" value="'+(s&&s.v!=null?esc(String(s.v)):'')+'" placeholder="'+esc(s?ph:'mixed: '+mixed(f))+'"></label>'};
+  const sel=(id,label,opts,f)=>{const s=same(f);return'<label class="f">'+label+'<select id="'+id+'">'+(s?'':'<option value="__keep" selected>Mixed: keep each one’s</option>')+
+    opts.map(([v,t])=>'<option value="'+esc(v)+'"'+(s&&String(s.v??'')==v?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>'};
+  const onoff=(id,label,f,help)=>{const s=same(f);return'<label class="f">'+label+'<select id="'+id+'" title="'+esc(help)+'">'+(s?'':'<option value="__keep" selected>Mixed: keep each one’s</option>')+
+    '<option value="1"'+(s&&s.v?' selected':'')+'>On</option><option value="0"'+(s&&!s.v?' selected':'')+'>Off</option></select></label>'};
+  const techs=[...new Set([...D.techniques,...exs.map(e=>e.technique)].filter(Boolean))];
+  const sd=same(e=>(e.days||[]).slice().sort());
+  const names=exs.length<=4?exs.map(e=>'“'+e.name+'”').join(', '):exs.length+' exercises';
+  d.innerHTML='<h2 style="margin-top:0">Edit '+exs.length+' exercises</h2><p class="sub" style="margin:0 0 12px">'+esc(names)+'. Only what you change is set on all of them; everything else stays as each one has it.</p>'+
+   '<div class="fgrid">'+
+   '<div class="f w">Practice on<div class="chips" id="emDays">'+DAYORD.map(i=>'<button type="button" class="chip'+(sd&&sd.v.includes(i)?' on':'')+'" data-d="'+i+'">'+DAYN[i]+'</button>').join('')+
+     '<button type="button" class="chip" id="emNoDays" title="Take them off the schedule">No days</button></div><small class="sub" id="emDaysNote">'+(sd?'':'Mixed: '+esc(exs.map(e=>schedDays(e)||'no days').filter((v,i,a)=>a.indexOf(v)==i).join(' / '))+'. Click a day to set the same days on all of them.')+'</small></div>'+
+   nf('emTime','Time goal (minutes a day)',e=>e.timeGoal??null,'none')+
+   sel('emTech','Technique',[['','— None —'],...techs.map(t=>[t,t])],e=>e.technique||'')+
+   sel('emBeats','Beats per bar',Array.from({length:12},(_,i)=>[String(i+1),String(i+1)]),e=>String(e.beats||4))+
+   nf('emGoal','Goal tempo',e=>e.goal??null,'none')+
+   nf('emMax','Tempo ladder max BPM',e=>e.curveMax??null,'same as goal')+
+   nf('emLen','Length (bars)',e=>e.lenBars??null,'1')+
+   nf('emReps','Ladder repeats per tempo',e=>e.curveBars??null,'4')+
+   onoff('emMet','Metronome',e=>e.metronome!==false,'Off: the practice timer doesn’t start the metronome')+
+   onoff('emArch','Archived',e=>!!e.archived,'Archived exercises are hidden from the exercise list; their practice history is kept')+
+   '</div><div class="row" style="justify-content:flex-end;gap:8px;margin-top:18px"><button value="0">Cancel</button><button value="1" class="primary">Apply to '+exs.length+' exercises</button></div>';
+  document.body.appendChild(d);
+  const touched=new Set();d.querySelectorAll('input,select').forEach(x=>{x.addEventListener('input',()=>touched.add(x.id));x.addEventListener('change',()=>touched.add(x.id))});
+  let days=sd?sd.v.slice():null;   // null: untouched
+  const showDays=()=>{d.querySelectorAll('#emDays [data-d]').forEach(c=>c.classList.toggle('on',!!days&&days.includes(+c.dataset.d)));
+    $('#emDaysNote').textContent=days==null?$('#emDaysNote').textContent:days.length?'':'No days: they come off the schedule.'};
+  d.querySelectorAll('#emDays [data-d]').forEach(c=>c.onclick=()=>{const i=+c.dataset.d;if(days==null||!touched.has('days'))days=sd?sd.v.slice():[];touched.add('days');
+    days=days.includes(i)?days.filter(x=>x!=i):days.concat(i);showDays()});
+  $('#emNoDays').onclick=()=>{days=[];touched.add('days');showDays()};
+  d.querySelectorAll('.row button').forEach(b=>b.onclick=()=>d.close(b.value));
+  d.addEventListener('close',async()=>{d.remove();if(d.returnValue!=='1'||!touched.size)return;
+    const val=id=>d.querySelector('#'+id).value;
+    const ch={};
+    if(touched.has('days'))ch.days=days.slice().sort();
+    const n=(id,key,lim)=>{if(!touched.has(id))return;const v=num(val(id));ch[key]=v>0?(lim?Math.min(lim,Math.round(v)):v):null};
+    n('emTime','timeGoal',600);n('emGoal','goal');n('emMax','curveMax');n('emLen','lenBars',64);n('emReps','curveBars',64);
+    if(touched.has('emTech')&&val('emTech')!='__keep')ch.technique=val('emTech');
+    if(touched.has('emBeats')&&val('emBeats')!='__keep')ch.beats=+val('emBeats')||4;
+    if(touched.has('emMet')&&val('emMet')!='__keep')ch.metronome=val('emMet')=='1';
+    if(touched.has('emArch')&&val('emArch')!='__keep')ch.archived=val('emArch')=='1';
+    if(!Object.keys(ch).length)return;
+    // the same technique on two with the same name and subdivision would make two of the same exercise
+    if('technique' in ch){const k=e=>(e.name||'').trim().toLowerCase()+'|'+ch.technique+'|'+(e.sub||'').trim().toLowerCase();
+      const clash=exs.find(e=>D.exercises.some(x=>x!==e&&!x.trainer&&k(x)==k(e)&&(exs.includes(x)||(x.technique||'')==ch.technique)));
+      if(clash){tell('“'+clash.name+'” would be the same exercise as another one with that technique and subdivision, so the technique wasn’t changed.');delete ch.technique}}
+    exs.forEach(e=>Object.assign(e,clone(ch)));
+    if(ch.technique&&!D.techniques.includes(ch.technique))D.techniques.push(ch.technique);
+    save();if(exs.some(e=>e.id==T.ex)){try{followEx();renderMet()}catch(x){}}render();
+    toast('Changed '+exs.length+' exercises')});
+  d.showModal()}
 $('#rtSave').onclick=async()=>{const ids=[...EXPICK].filter(id=>exById(id));if(!ids.length)return;
   const R=activeRoutine(),name=await promptText('Save as routine',ids.length+' exercise'+(ids.length==1?'':'s')+' with their schedules, tabs'+(STUDIO_APP?' and plugins':'')+'. Next, choose where to save it.',R?R.name:'','Next');if(!name)return;
   const F=await routineFile(ids,name,'routine');
