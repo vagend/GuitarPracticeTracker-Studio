@@ -1178,15 +1178,19 @@ function minToday(id){return D.entries.filter(x=>x.ex==id&&x.date==dkey()).reduc
 // today's minutes including what's on the timer now (not logged yet) for the selected exercise
 function minSoFar(id){return minToday(id)+(id==T.ex&&typeof elapsed=='function'?elapsed()/60000:0)}
 var lastDueKey='';
-// The order you practice in: drag the exercises in "Still to practice today". A routine keeps its own order (so a
-// routine you share keeps it too); with all your exercises it's D.settings.dayOrder (exercise ids).
-function dayOrderList(){const R=activeRoutine();if(R)return R.ex.map(x=>x.id);const o=(D.settings.dayOrder||[]).filter(id=>exById(id));
-  D.exercises.forEach(e=>{if(!o.includes(e.id))o.push(e.id)});return o}
+// The order you practice in: drag the exercises in "Still to practice today". One order (D.settings.dayOrder, exercise
+// ids) whichever routine is selected; a routine's own list order is only used when it's shared.
+function dayOrderList(){if(!D.settings.dayOrderOne){D.settings.dayOrderOne=1;dayOrderMerge()}
+  const o=(D.settings.dayOrder||[]).filter(id=>exById(id));D.exercises.forEach(e=>{if(!o.includes(e.id))o.push(e.id)});return o}
+// once: each routine's exercises take the places they already had, in the routine's order (the routine that's on last, so it wins)
+function dayOrderMerge(){const o=(D.settings.dayOrder||[]).filter(id=>exById(id));D.exercises.forEach(e=>{if(!o.includes(e.id))o.push(e.id)});
+  const A=activeRoutine(),rs=(D.routines||[]).filter(R=>R!==A);if(A)rs.push(A);
+  rs.forEach(R=>{const ids=R.ex.map(x=>x.id).filter(id=>o.includes(id)),pos=ids.map(id=>o.indexOf(id)).sort((a,b)=>a-b);pos.forEach((p,k)=>o[p]=ids[k])});
+  D.settings.dayOrder=o;save()}
 function dayOrdered(list){const o=dayOrderList();return list.map((e,i)=>[e,i]).sort((a,b)=>{const x=o.indexOf(a[0].id),y=o.indexOf(b[0].id);return(x<0?1e6+a[1]:x)-(y<0?1e6+b[1]:y)}).map(x=>x[0])}
 // the dragged ones take the places the same exercises had, in their new order
-function setDayOrder(ids){const R=activeRoutine(),o=dayOrderList(),pos=ids.map(id=>o.indexOf(id)).filter(i=>i>=0).sort((a,b)=>a-b);
-  const n=o.slice();pos.forEach((p,k)=>n[p]=ids[k]);
-  if(R){const by={};R.ex.forEach(x=>by[x.id]=x);R.ex=n.filter(id=>by[id]).map(id=>by[id])}else D.settings.dayOrder=n;save()}
+function setDayOrder(ids){const o=dayOrderList(),pos=ids.map(id=>o.indexOf(id)).filter(i=>i>=0).sort((a,b)=>a-b);
+  const n=o.slice();pos.forEach((p,k)=>n[p]=ids[k]);D.settings.dayOrder=n;save()}
 let DUEDRAG=null;
 function dueDrag(e){if(e.button>0)return;e.preventDefault();e.stopPropagation();const row=e.target.closest('.due'),box=row.parentNode;row.classList.add('drag');
   DUEDRAG={row,moved:false};
