@@ -7,6 +7,10 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.8', 'Dec 18, 2026', [
+    'Exercises page, All exercises: an exercise\u2019s schedule in your routines shows in the Schedule column, grayed, with the routine\u2019s name (for example \u201cMon Wed Fri \u00b7 15 min in High Speed Dirt\u201d).',
+    'Mac: \u2318Z and \u21e7\u2318Z undo and redo typing in text boxes.'
+  ]],
   ['0.9.7', 'Dec 17, 2026', [
     'Default plugin: load a plugin on an exercise, click \u25be and choose \u201cMake default\u201d. Exercises without a plugin of their own use it, with its settings; changing its settings on one of them changes the default. \u201cKeep for this exercise only\u201d gives an exercise its own copy, and \u201cNo plugin for this exercise\u201d keeps it raw. Settings \u203a Audio shows the default and can clear it.',
     'Exercise folder: your own metronome sounds go along with the exercises (5 MB each at most), so a pattern doesn\u2019t show missing sounds in the other app; it adds the sound to your sounds there. Sounds from your sound folders work too: the other app adds that sound folder.'

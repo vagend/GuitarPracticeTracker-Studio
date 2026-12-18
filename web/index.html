@@ -1164,6 +1164,9 @@ $('#csvBtn').onclick=()=>csv(filteredEntries());
 const DAYN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DAYORD=[1,2,3,4,5,6,0];
 function schedDays(e){const d=(e&&e.days)||[];return !d.length?'':d.length==7?'Every day':DAYORD.filter(i=>d.includes(i)).map(i=>DAYN[i]).join(' ')}
 function schedText(e){const t=schedDays(e);return t+(e&&e.timeGoal?(t?' · ':'')+trim(e.timeGoal)+' min':'')}
+// in All exercises: the schedules the exercise has in your routines (grayed, with the routine's name)
+function rtSchedText(e){if(!e||activeRoutine())return'';
+  return routines().map(r=>{const x=r.ex.find(x=>x.id==e.id),t=x&&schedText(x);return t?'<div class="sub" title="Its schedule in the routine “'+esc(r.name)+'” (pick the routine above to practice with it)">'+esc(t)+' in '+esc(r.name)+'</div>':''}).join('')}
 // The Fretboard Trainer can be turned off (Settings › Practice): its tab and schedule go, its past log stays
 function trainerShown(){return !D.settings.hideTrainer}
 function applyTrainerShown(){const b=$('#tabs [data-v="trainer"]');if(b)b.hidden=!trainerShown()}
@@ -1234,7 +1237,7 @@ function renderExercises(){
   for(const id of EXPICK)if(!rows.some(e=>e.id==id))EXPICK.delete(id);
   $('#exTable').innerHTML='<thead><tr><th class="ck"><input type="checkbox" id="exAll" title="Select all"'+(rows.length&&rows.every(e=>EXPICK.has(e.id))?' checked':'')+'></th>'+EXCOLS.map(([k,t,c])=>'<th class="sort'+(c?' '+c:'')+(o.k==k?' on':'')+'" data-k="'+k+'">'+t+'<span class="ar">'+(o.k==k&&o.desc?'▼':'▲')+'</span></th>').join('')+'</tr></thead><tbody>'+
     rows.map(e=>{const s=exStats(e.id),p=e.goal&&s.best!=null?Math.min(1,s.best/e.goal):null;
-      return'<tr class="click" data-id="'+e.id+'"><td class="ck"><input type="checkbox" data-pick="'+e.id+'"'+(EXPICK.has(e.id)?' checked':'')+'></td><td>'+esc(e.name)+(e.trainer?' <span title="Uses the fretboard trainer">🎸</span>':'')+(e.archived?' <span class="sub">(archived)</span>':'')+(e.pool===false?'<span class="rtonly" title="Came with a routine; not in your exercises">routine only</span>':'')+' <button class="exopen" data-open="'+e.id+'" title="Practice this exercise">Open</button></td><td>'+esc(e.technique||'')+'</td><td class="nw">'+esc(e.sub||'')+'</td><td class="n">'+(s.best!=null?trim(s.best):'—')+(e.goal?' / '+trim(e.goal):'')+(metricOf(e)!='BPM'?' <span class="sub">'+esc(metricOf(e))+'</span>':'')+'</td><td class="nw">'+(p!=null?'<span class="pct"><i style="width:'+(100*p)+'%"></i></span>'+Math.round(100*p)+'%':'<span class="sub">—</span>')+'</td><td class="nw">'+(schedText(e)?esc(schedText(e)):'<span class="sub">—</span>')+'</td><td class="nw">'+(s.last?fmtDate(s.last.date,{month:'short',day:'numeric',year:'numeric'})+' '+(s.last.effort?effHtml(s.last.effort):''):'<span class="sub">never</span>')+'</td><td class="n">'+fmtMin(s.tot)+'</td></tr>'}).join('')+'</tbody>';
+      return'<tr class="click" data-id="'+e.id+'"><td class="ck"><input type="checkbox" data-pick="'+e.id+'"'+(EXPICK.has(e.id)?' checked':'')+'></td><td>'+esc(e.name)+(e.trainer?' <span title="Uses the fretboard trainer">🎸</span>':'')+(e.archived?' <span class="sub">(archived)</span>':'')+(e.pool===false?'<span class="rtonly" title="Came with a routine; not in your exercises">routine only</span>':'')+' <button class="exopen" data-open="'+e.id+'" title="Practice this exercise">Open</button></td><td>'+esc(e.technique||'')+'</td><td class="nw">'+esc(e.sub||'')+'</td><td class="n">'+(s.best!=null?trim(s.best):'—')+(e.goal?' / '+trim(e.goal):'')+(metricOf(e)!='BPM'?' <span class="sub">'+esc(metricOf(e))+'</span>':'')+'</td><td class="nw">'+(p!=null?'<span class="pct"><i style="width:'+(100*p)+'%"></i></span>'+Math.round(100*p)+'%':'<span class="sub">—</span>')+'</td><td class="nw">'+(schedText(e)?esc(schedText(e)):rtSchedText(e)?'':'<span class="sub">—</span>')+rtSchedText(e)+'</td><td class="nw">'+(s.last?fmtDate(s.last.date,{month:'short',day:'numeric',year:'numeric'})+' '+(s.last.effort?effHtml(s.last.effort):''):'<span class="sub">never</span>')+'</td><td class="n">'+fmtMin(s.tot)+'</td></tr>'}).join('')+'</tbody>';
   $$('#exTable tr.click').forEach(r=>r.onclick=e=>{if(e.target.closest('.ck'))return;editEx(+r.dataset.id)});
   $$('#exTable [data-open]').forEach(b=>b.onclick=async e=>{e.stopPropagation();await chooseEx(+b.dataset.open);show('practice')});
   $$('#exTable [data-pick]').forEach(c=>c.onchange=()=>{const id=+c.dataset.pick;if(c.checked)EXPICK.add(id);else EXPICK.delete(id);renderPicks()});
@@ -1694,6 +1697,11 @@ $('#stTabCol').onchange=e=>{D.settings.tabColors=e.target.value;save();tabTheme(
 // ---- the exercise editor's tab section ----
 let dxTab=null;
 const STUDIO_APP=!!(window.__JUCE__&&window.__JUCE__.backend);
+// Undo and redo in text boxes: Studio on the Mac has no Edit menu, so ⌘Z does nothing there unless the page does it
+if(STUDIO_APP&&/Mac/i.test(navigator.platform||navigator.userAgent))document.addEventListener('keydown',e=>{
+  if(!e.metaKey||e.ctrlKey||e.altKey||(e.key||'').toLowerCase()!='z')return;const t=e.target;
+  if(!(t&&(t.isContentEditable||t.tagName=='TEXTAREA'||t.tagName=='INPUT'&&/^(text|search|number|url|email|password|tel|)$/i.test(t.type||''))))return;
+  e.preventDefault();try{document.execCommand(e.shiftKey?'redo':'undo')}catch(x){}},true);
 function studioSend(o){try{window.__JUCE__.backend.emitEvent('studio',o)}catch(e){}}
 if(STUDIO_APP)setTimeout(()=>{guitarVolSend();tabVolSend()},500);
 // Browse buttons: in Studio they use Studio's own file picker, which opens in the folder that button was
