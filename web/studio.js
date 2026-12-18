@@ -8,7 +8,7 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.8', 'Dec 18, 2026', [
-    'Exercises page, All exercises: an exercise\u2019s schedule in your routines shows in the Schedule column, grayed, with the routine\u2019s name (for example \u201cMon Wed Fri \u00b7 15 min in High Speed Dirt\u201d).',
+    'Routines are now just lists of exercises: each exercise has one schedule and time goal, the same whether you look at it through a routine or All exercises. Exercises that had a different schedule in a routine take the routine\u2019s (the routine that was on wins, then the one furthest down the list).',
     'Mac: \u2318Z and \u21e7\u2318Z undo and redo typing in text boxes.'
   ]],
   ['0.9.7', 'Dec 17, 2026', [

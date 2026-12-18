@@ -1165,7 +1165,7 @@ const DAYN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DAYORD=[1,2,3,4,5,6,0];
 function schedDays(e){const d=(e&&e.days)||[];return !d.length?'':d.length==7?'Every day':DAYORD.filter(i=>d.includes(i)).map(i=>DAYN[i]).join(' ')}
 function schedText(e){const t=schedDays(e);return t+(e&&e.timeGoal?(t?' · ':'')+trim(e.timeGoal)+' min':'')}
 // in All exercises: the schedules the exercise has in your routines (grayed, with the routine's name)
-function rtSchedText(e){if(!e||activeRoutine())return'';
+function rtSchedText(e){return'';
   return routines().map(r=>{const x=r.ex.find(x=>x.id==e.id),t=x&&schedText(x);return t?'<div class="sub" title="Its schedule in the routine “'+esc(r.name)+'” (pick the routine above to practice with it)">'+esc(t)+' in '+esc(r.name)+'</div>':''}).join('')}
 // The Fretboard Trainer can be turned off (Settings › Practice): its tab and schedule go, its past log stays
 function trainerShown(){return !D.settings.hideTrainer}
@@ -1249,16 +1249,24 @@ function renderExercises(){
 // Your exercises are the pool. A routine is some of them with their own schedules, saved as a file you can
 // share: Save as routine writes the file (the whole exercises, their tabs, and in Studio their plugins and
 // plugin settings); loading one from a file makes it the active routine. While a routine is active, only its
-// exercises show (Practice, Exercises, today's schedule) with the routine's schedules; the rest of your
+// exercises show (Practice, Exercises, today's schedule), with their own schedules; the rest of your
 // exercises are just out of play, not archived. Routines you've used stay in the list at the top of
 // Exercises, so switching is one click, and "All exercises" goes back to the pool.
 // Exercises that came with a routine and aren't yours yet are "routine only" (pool:false) until you add them.
-// D.routines: [{id, name, ex:[{id, days, timeGoal}]}]; D.settings.routine: the active one's id.
-// An exercise's own schedule is kept in poolSched while a routine's schedule is on it.
+// D.routines: [{id, name, ex:[{id}]}]; D.settings.routine: the active one's id. A routine is only a list of
+// exercises: each exercise has one schedule, whichever routine (or All exercises) you look at it through.
 const EXPICK=new Set();
 function routines(){return D.routines||(D.routines=[])}
 function activeRoutine(){const id=D.settings.routine;return id?routines().find(r=>r.id==id)||null:null}
 function inRoutine(e,R){return !!R&&R.ex.some(x=>x.id==e.id)}
+// Routines used to have their own schedules for their exercises (the exercise's own was kept in poolSched while
+// the routine was on). Once: each exercise takes its routine's schedule, if it had one there; in several routines,
+// the routine that's on wins, then the one furthest down the list.
+if(!D.settings.rtSchedOne){D.exercises.forEach(e=>{delete e.poolSched});
+  const act=D.settings.routine,order=routines().filter(r=>r.id!=act).concat(routines().filter(r=>r.id==act));
+  order.forEach(r=>r.ex.forEach(x=>{const e=D.exercises.find(y=>y.id==x.id);if(!e)return;
+    if((x.days&&x.days.length)||x.timeGoal){e.days=(x.days||[]).slice();e.timeGoal=x.timeGoal??null}}));
+  routines().forEach(r=>{r.ex=r.ex.map(x=>({id:x.id}))});D.settings.rtSchedOne=1;setTimeout(save)}
 // save once the page has finished loading: save() uses things defined further down (it stopped the page loading)
 if(!D.settings.poolJoined){D.exercises.forEach(e=>{if(e.pool===false)delete e.pool});D.settings.poolJoined=1;setTimeout(save)}
 function exShown(e){if(!e)return false;if(e.trainer)return !e.archived;const R=activeRoutine();return R?inRoutine(e,R):!e.archived&&e.pool!==false}
@@ -1276,18 +1284,14 @@ $('#rtForget').onclick=()=>{const R=activeRoutine();if(!R)return;setRoutine(null
   D.exercises=D.exercises.filter(e=>!(e.pool===false&&!routines().some(r=>inRoutine(e,r))&&!D.entries.some(x=>x.ex==e.id)));save();render()};
 // switch routines (null: all your exercises)
 function setRoutine(id){
-  D.exercises.forEach(e=>{if(e.poolSched){e.days=e.poolSched.days;e.timeGoal=e.poolSched.timeGoal;delete e.poolSched}});
   const R=id?routines().find(r=>r.id==id):null;D.settings.routine=R?R.id:null;
-  if(R)R.ex.forEach(x=>{const e=exById(x.id);if(!e)return;e.poolSched={days:(e.days||[]).slice(),timeGoal:e.timeGoal??null};e.days=x.days.slice();e.timeGoal=x.timeGoal});
   EXPICK.clear();save();
   if(!exShown(exById(T.ex))){const f=D.exercises.find(e=>!e.trainer&&exShown(e));T.ex=f?f.id:null;saveT();onExChanged()}
   syncExSel();render();renderRtName()}
 function renderRtName(){renderRtSel()}
-// an exercise edited while its routine is active: the schedule you set is the routine's; a new one joins it
+// a new exercise made while a routine is on joins it
 function rtExSaved(id,isNew){const R=activeRoutine(),e=exById(id);if(!R||!e)return;
-  if(isNew&&!inRoutine(e,R))R.ex.push({id:e.id,days:[],timeGoal:null});
-  const x=R.ex.find(x=>x.id==e.id);if(!x)return;x.days=(e.days||[]).slice();x.timeGoal=e.timeGoal??null;
-  if(!e.poolSched)e.poolSched={days:[],timeGoal:null}}
+  if(isNew&&!inRoutine(e,R))R.ex.push({id:e.id})}
 $('#rtAdd').onclick=()=>{let n=0;EXPICK.forEach(id=>{const e=exById(id);if(e&&e.pool===false){delete e.pool;n++}});EXPICK.clear();save();render();toast(n+' exercise'+(n==1?'':'s')+' added to your exercises')};
 function promptText(title,msg,value,ok){return new Promise(res=>{
   const d=document.createElement('dialog');d.className='askdlg';
@@ -1353,7 +1357,7 @@ async function importRoutine(f){let o;
       const c=m.metPat&&m.metPat.custom;if(c&&c.rows)c.rows=c.rows.map(id=>smap[id]||(isOwn(id)||id.startsWith('f:')?'gone:Their sound|':id));
       if(e.plugin){if(STUDIO_APP)plugs[m.id]=e.plugin;else noPlug.push(e.plugin.name)}}
     if(m.technique&&!D.techniques.includes(m.technique))D.techniques.push(m.technique);
-    ex.push({id:m.id,days:(e.days||[]).slice(),timeGoal:e.timeGoal??null})});
+    ex.push({id:m.id})});
   if(Object.keys(plugs).length)studioSend({action:'setExPlugins',plugins:plugs});
   const name=String(o.name||f.name.replace(/\.json$/i,'')).trim(),old=routines().find(r=>r.name.toLowerCase()==name.toLowerCase());
   const r={id:old?old.id:uid(),name,ex};if(old)Object.assign(old,r);else routines().push(r);
@@ -2708,7 +2712,7 @@ function exfSndIn(id,sounds){
   return'gone:'+name.replace(/\|/g,' ')+'|'+file}
 function exfExObj(e){const o=clone(e);for(const k of['id','pool','poolSched','local','uid','trainer','mod'])delete o[k];exfRows(o,exfSndOut);
   if(e.poolSched){o.days=(e.poolSched.days||[]).slice();o.timeGoal=e.poolSched.timeGoal??null}return o}
-function exfRtObj(r){return{name:r.name,ex:r.ex.map(x=>{const e=exById(x.id);return e&&e.uid&&!e.local?{uid:e.uid,days:(x.days||[]).slice(),timeGoal:x.timeGoal??null}:null}).filter(Boolean)}}
+function exfRtObj(r){return{name:r.name,ex:r.ex.map(x=>{const e=exById(x.id);return e&&e.uid&&!e.local?{uid:e.uid,days:(e.days||[]).slice(),timeGoal:e.timeGoal??null}:null}).filter(Boolean)}}
 function exfFile(st,kind,uid,name){const used=new Set([...Object.entries(st.ex),...Object.entries(st.rt)].filter(([u])=>u!=uid).map(([,c])=>c.file.toLowerCase()));
   for(const [n,b] of Object.entries(EXF.byName))if(b&&b.uid!=uid)used.add(n.toLowerCase());
   const base=((name||'Untitled').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').replace(/^[.\s]+|[.\s]+$/g,'').slice(0,80)||'Untitled')+(kind=='rt'?' (routine)':'');
@@ -2771,7 +2775,7 @@ function exfGot(m){EXF.busy=false;if(m.path!=exfPath())return;
     if(!r&&EXF.link){r=routines().find(x=>!x.local&&!st.rt[x.uid]&&(x.name||'').trim().toLowerCase()==(o.routine.name||'').trim().toLowerCase());if(r)r.uid=uid}
     if(r&&r.local)continue;
     if(r&&c&&exfHash(JSON.stringify(exfRtObj(r)))!=c.h&&(r.mod||0)>(+o.mod||0))continue;
-    const ex=(o.routine.ex||[]).map(x=>{const e=D.exercises.find(y=>y.uid==x.uid&&!y.trainer);return e?{id:e.id,days:(x.days||[]).slice(),timeGoal:x.timeGoal??null}:null}).filter(Boolean);
+    const ex=(o.routine.ex||[]).map(x=>{const e=D.exercises.find(y=>y.uid==x.uid&&!y.trainer);return e?{id:e.id}:null}).filter(Boolean);
     if(r){r.name=o.routine.name||r.name;r.ex=ex;r.mod=+o.mod||0}else{r={id:'r'+exfUid(),uid,name:o.routine.name||'Routine',ex,mod:+o.mod||0};routines().push(r)}
     if(D.settings.routine==r.id)setTimeout(()=>setRoutine(r.id));
     st.rt[uid]={h,file:name};changed=true}
