@@ -179,7 +179,14 @@ label.f>*{color:var(--fg)}
 .exopen{float:right;padding:2px 10px;font-size:12px;margin-left:8px}
 .rtchip small{font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-size:10px}
 .due{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;margin:0 0 6px;border-radius:10px;background:var(--soft);border:1px solid var(--line);cursor:pointer;color:var(--fg)}
-.due .grip{cursor:grab;color:var(--mut,#888);padding:0 2px;touch-action:none;user-select:none}.due.drag{opacity:.7;border-color:var(--acc)}
+.grip{cursor:grab;color:var(--mut,#888);padding:2px 5px;border-radius:5px;font-size:1.15em;line-height:1;touch-action:none;user-select:none}.grip:hover{color:var(--acc);background:var(--soft)}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
+.due.drag{position:relative;z-index:5;background:var(--soft);background:color-mix(in srgb,var(--acc) 20%,var(--card));border:2px solid var(--acc);box-shadow:0 8px 22px rgba(0,0,0,.3);transform:scale(1.02)}
+.dragbox .due:not(.drag),#exTable.dragbox tbody tr:not(.drag){opacity:.5}
+#exTable tr.drag td{background:var(--soft);background:color-mix(in srgb,var(--acc) 20%,var(--card));border-top:2px solid var(--acc);border-bottom:2px solid var(--acc)}
+#exTable tr.drag .grip{color:var(--acc)}
+@keyframes dropFlash{from{background:color-mix(in srgb,var(--acc) 40%,var(--card))}}.due.dropped,#exTable tr.dropped td{animation:dropFlash 1.2s ease-out}
+#exTable td.ordc{white-space:nowrap;color:var(--mut);width:1%}
 .due .nm{flex:1;font-weight:600}.due .sub{font-weight:400}.due.done .nm::after{content:' ✓';color:var(--ok)}.due.cur{border-color:var(--acc)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .tile{background:var(--soft);border-radius:10px;padding:10px 12px}
@@ -1192,14 +1199,18 @@ function dayOrdered(list){const o=dayOrderList();return list.map((e,i)=>[e,i]).s
 function setDayOrder(ids){const o=dayOrderList(),pos=ids.map(id=>o.indexOf(id)).filter(i=>i>=0).sort((a,b)=>a-b);
   const n=o.slice();pos.forEach((p,k)=>n[p]=ids[k]);D.settings.dayOrder=n;save()}
 let DUEDRAG=null;
-function dueDrag(e){if(e.button>0)return;e.preventDefault();e.stopPropagation();const row=e.target.closest('.due'),box=row.parentNode;row.classList.add('drag');
-  DUEDRAG={row,moved:false};
-  const mv=ev=>{const rows=[...box.querySelectorAll('.due')].filter(r=>r!=row);let before=null;
+// Drag by the ⠿ handle: the row moves as you drag (highlighted, the others dimmed); done(ids in the new order) on release.
+function listDrag(e,sel,done){if(e.button>0)return;e.preventDefault();e.stopPropagation();const row=e.target.closest(sel),box=row.parentNode,wrap=box.closest('table')||box;
+  row.classList.add('drag');wrap.classList.add('dragbox');document.body.classList.add('dragging');DUEDRAG={row,moved:false};
+  const mv=ev=>{const rows=[...box.querySelectorAll(sel)].filter(r=>r!=row);let before=null;
       for(const r of rows){const b=r.getBoundingClientRect();if(ev.clientY<b.top+b.height/2){before=r;break}}
       if(before!==row.nextElementSibling&&!(before==null&&row==box.lastElementChild)){box.insertBefore(row,before);DUEDRAG.moved=true}},
-    up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);row.classList.remove('drag');
-      if(DUEDRAG.moved)setDayOrder([...box.querySelectorAll('.due')].map(r=>+r.dataset.id));setTimeout(()=>{DUEDRAG=null},0)};
+    up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
+      row.classList.remove('drag');wrap.classList.remove('dragbox');document.body.classList.remove('dragging');
+      if(DUEDRAG.moved)done([...box.querySelectorAll(sel)].map(r=>+r.dataset.id),+row.dataset.id);setTimeout(()=>{DUEDRAG=null},0)};
   addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+function flashRow(sel){const r=document.querySelector(sel);if(r){r.classList.remove('dropped');void r.offsetWidth;r.classList.add('dropped')}}
+function dueDrag(e){listDrag(e,'.due',(ids,id)=>{setDayOrder(ids);flashRow('#dueList .due[data-id="'+id+'"]')})}
 // Only what's still to do shows (above the Exercise card); finished ones are in the day's log below.
 function renderDue(){const el=$('#dueList');if(!el)return;
   const due=dayOrdered(D.exercises.filter(e=>{if(!dueToday(e))return false;const m=minSoFar(e.id),g=+e.timeGoal||0;return(g?m<g:m<=0)||(e.id==T.ex&&elapsed()>0)}));
@@ -1225,8 +1236,9 @@ function renderDays(days){$('#dxDays').innerHTML=DAYORD.map(i=>'<button type="bu
 const SUBS=[['Quarter notes',1],['8ths',2],['8th triplets',3],['16ths',4],['16th triplets',6],['32nds',8]];
 // Click a column heading to sort by it; click again to reverse. Ties are sorted by name, so
 // exercises with the same name end up next to each other.
-const EXCOLS=[['name','Exercise',''],['tech','Technique',''],['sub','Division',''],['best','Best / Goal','n'],['prog','Progress',''],['sched','Schedule',''],['last','Last practiced',''],['tot','Total','n']];
+const EXCOLS=[['ord','#','n'],['name','Exercise',''],['tech','Technique',''],['sub','Division',''],['best','Best / Goal','n'],['prog','Progress',''],['sched','Schedule',''],['last','Last practiced',''],['tot','Total','n']];
 function exSortKey(e,k,s){switch(k){
+  case'ord':return dayOrderList().indexOf(e.id);
   case'name':return(e.name||'').toLowerCase();case'tech':return(e.technique||'').toLowerCase()||null;case'sub':return(e.sub||'').toLowerCase()||null;
   case'best':return s.best;case'prog':return e.goal&&s.best!=null?s.best/e.goal:null;case'last':return s.last?s.last.date+' '+(s.last.time||''):null;case'tot':return s.tot||0;case'sched':return schedText(e)?((e.days||[]).length*1000+(+e.timeGoal||0)):null}}
 function sortExRows(rows){const o=D.settings.exSort;if(!o||!o.k)return rows;const dir=o.desc?-1:1,col=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
@@ -1237,12 +1249,15 @@ function sortExRows(rows){const o=D.settings.exSort;if(!o||!o.k)return rows;cons
 function renderExercises(){
   const arch=$('#showArch').checked;
   const R=activeRoutine(),rows=sortExRows(D.exercises.filter(e=>!e.trainer&&(R?inRoutine(e,R):e.pool!==false&&(arch||!e.archived)))),o=D.settings.exSort||{};
+  const dOrd=dayOrderList(),rank={};rows.slice().sort((a,b)=>dOrd.indexOf(a.id)-dOrd.indexOf(b.id)).forEach((e,i)=>rank[e.id]=i+1);
+  const canDrag=o.k=='ord'&&!o.desc&&rows.length>1;
   $('#showArch').parentNode.hidden=!!R;renderRtSel();
   for(const id of EXPICK)if(!rows.some(e=>e.id==id))EXPICK.delete(id);
-  $('#exTable').innerHTML='<thead><tr><th class="ck"><input type="checkbox" id="exAll" title="Select all"'+(rows.length&&rows.every(e=>EXPICK.has(e.id))?' checked':'')+'></th>'+EXCOLS.map(([k,t,c])=>'<th class="sort'+(c?' '+c:'')+(o.k==k?' on':'')+'" data-k="'+k+'">'+t+'<span class="ar">'+(o.k==k&&o.desc?'▼':'▲')+'</span></th>').join('')+'</tr></thead><tbody>'+
+  $('#exTable').innerHTML='<thead><tr><th class="ck"><input type="checkbox" id="exAll" title="Select all"'+(rows.length&&rows.every(e=>EXPICK.has(e.id))?' checked':'')+'></th>'+EXCOLS.map(([k,t,c])=>'<th class="sort'+(c?' '+c:'')+(o.k==k?' on':'')+'" data-k="'+k+'"'+(k=='ord'?' title="Practice order: the order exercises come up in Still to practice today. Click to sort by it, then drag the \u283F handles."':'')+'>'+t+'<span class="ar">'+(o.k==k&&o.desc?'▼':'▲')+'</span></th>').join('')+'</tr></thead><tbody>'+
     rows.map(e=>{const s=exStats(e.id),p=e.goal&&s.best!=null?Math.min(1,s.best/e.goal):null;
-      return'<tr class="click" data-id="'+e.id+'"><td class="ck"><input type="checkbox" data-pick="'+e.id+'"'+(EXPICK.has(e.id)?' checked':'')+'></td><td>'+esc(e.name)+(e.trainer?' <span title="Uses the fretboard trainer">🎸</span>':'')+(e.archived?' <span class="sub">(archived)</span>':'')+(e.pool===false?'<span class="rtonly" title="Came with a routine; not in your exercises">routine only</span>':'')+' <button class="exopen" data-open="'+e.id+'" title="Practice this exercise">Open</button></td><td>'+esc(e.technique||'')+'</td><td class="nw">'+esc(e.sub||'')+'</td><td class="n">'+(s.best!=null?trim(s.best):'—')+(e.goal?' / '+trim(e.goal):'')+(metricOf(e)!='BPM'?' <span class="sub">'+esc(metricOf(e))+'</span>':'')+'</td><td class="nw">'+(p!=null?'<span class="pct"><i style="width:'+(100*p)+'%"></i></span>'+Math.round(100*p)+'%':'<span class="sub">—</span>')+'</td><td class="nw">'+(schedText(e)?esc(schedText(e)):rtSchedText(e)?'':'<span class="sub">—</span>')+rtSchedText(e)+'</td><td class="nw">'+(s.last?fmtDate(s.last.date,{month:'short',day:'numeric',year:'numeric'})+' '+(s.last.effort?effHtml(s.last.effort):''):'<span class="sub">never</span>')+'</td><td class="n">'+fmtMin(s.tot)+'</td></tr>'}).join('')+'</tbody>';
-  $$('#exTable tr.click').forEach(r=>r.onclick=e=>{if(e.target.closest('.ck'))return;editEx(+r.dataset.id)});
+      return'<tr class="click" data-id="'+e.id+'"><td class="ck"><input type="checkbox" data-pick="'+e.id+'"'+(EXPICK.has(e.id)?' checked':'')+'></td><td class="ordc">'+(canDrag?'<span class="grip" title="Drag to change the practice order">\u283F</span> ':'')+rank[e.id]+'</td><td>'+esc(e.name)+(e.trainer?' <span title="Uses the fretboard trainer">🎸</span>':'')+(e.archived?' <span class="sub">(archived)</span>':'')+(e.pool===false?'<span class="rtonly" title="Came with a routine; not in your exercises">routine only</span>':'')+' <button class="exopen" data-open="'+e.id+'" title="Practice this exercise">Open</button></td><td>'+esc(e.technique||'')+'</td><td class="nw">'+esc(e.sub||'')+'</td><td class="n">'+(s.best!=null?trim(s.best):'—')+(e.goal?' / '+trim(e.goal):'')+(metricOf(e)!='BPM'?' <span class="sub">'+esc(metricOf(e))+'</span>':'')+'</td><td class="nw">'+(p!=null?'<span class="pct"><i style="width:'+(100*p)+'%"></i></span>'+Math.round(100*p)+'%':'<span class="sub">—</span>')+'</td><td class="nw">'+(schedText(e)?esc(schedText(e)):rtSchedText(e)?'':'<span class="sub">—</span>')+rtSchedText(e)+'</td><td class="nw">'+(s.last?fmtDate(s.last.date,{month:'short',day:'numeric',year:'numeric'})+' '+(s.last.effort?effHtml(s.last.effort):''):'<span class="sub">never</span>')+'</td><td class="n">'+fmtMin(s.tot)+'</td></tr>'}).join('')+'</tbody>';
+  $$('#exTable tr.click').forEach(r=>r.onclick=e=>{if(DUEDRAG||e.target.closest('.ck,.grip'))return;editEx(+r.dataset.id)});
+  $$('#exTable .grip').forEach(g=>g.onpointerdown=e=>listDrag(e,'tr.click',(ids,id)=>{setDayOrder(ids);renderExercises();renderDue();flashRow('#exTable tr[data-id="'+id+'"]')}));
   $$('#exTable [data-open]').forEach(b=>b.onclick=async e=>{e.stopPropagation();await chooseEx(+b.dataset.open);show('practice')});
   $$('#exTable [data-pick]').forEach(c=>c.onchange=()=>{const id=+c.dataset.pick;if(c.checked)EXPICK.add(id);else EXPICK.delete(id);renderPicks()});
   $('#exAll').onchange=e=>{rows.forEach(x=>e.target.checked?EXPICK.add(x.id):EXPICK.delete(x.id));renderExercises()};
