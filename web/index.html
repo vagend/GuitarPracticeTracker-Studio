@@ -187,7 +187,24 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 #exTable tr.drag .grip{color:var(--acc)}
 @keyframes dropFlash{from{background:color-mix(in srgb,var(--acc) 40%,var(--card))}}.due.dropped,#exTable tr.dropped td{animation:dropFlash 1.2s ease-out}
 #exTable td.ordc{white-space:nowrap;color:var(--mut);width:1%}
-.due .nm{flex:1;font-weight:600}.due .sub{font-weight:400}.due.done .nm::after{content:' ✓';color:var(--ok)}.due.cur{border-color:var(--acc)}
+.due .nm{flex:1;font-weight:600}.due .sch{color:var(--mut);white-space:nowrap}
+.due .tech{font-weight:500;font-size:.8em;padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:var(--soft);white-space:nowrap}
+.dueh,.duesz{display:none}
+@supports(grid-template-columns:subgrid){
+  #dueList{display:grid;grid-template-columns:auto auto auto auto 1fr auto auto;column-gap:14px}
+  #dueList>.sub{grid-column:1/-1}
+  #dueList .due{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center}
+  #dueList .due>*,.dueh>*{grid-row:1}
+  #dueList .due .tech{justify-self:start}#dueList .due .nm{flex:none}
+  .duesz{display:block;grid-row:auto;height:0;overflow:hidden;visibility:hidden}
+  .dueh{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;padding:0 11px 4px;font-size:.78em;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+  .dueh>span{margin-left:-21px;justify-self:start;display:inline-flex;align-items:center;gap:5px;padding:2px 6px 2px 2px;border-radius:6px;border:2px solid transparent;cursor:grab;user-select:none;touch-action:none}
+  .dueh>span:hover{color:var(--fg)}.dueh>span:hover .grip{color:var(--acc)}
+  .dueh>span.drag{background:var(--soft);background:color-mix(in srgb,var(--acc) 22%,var(--card));border-color:var(--acc);color:var(--fg);box-shadow:0 6px 16px rgba(0,0,0,.35)}
+  .dueh>span.drag .grip{color:var(--acc)}
+  #dueList .colhl{border-radius:6px;box-shadow:0 0 0 2px var(--acc);background:color-mix(in srgb,var(--acc) 15%,transparent)}
+  #dueList.dragcol .due>*:not(.colhl){opacity:.5}
+}.due .sub{font-weight:400}.due.done .nm::after{content:' ✓';color:var(--ok)}.due.cur{border-color:var(--acc)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .tile{background:var(--soft);border-radius:10px;padding:10px 12px}
 .tile .k{font-size:12px;color:var(--mut)}
@@ -820,7 +837,7 @@ function activeExercises(){return D.exercises.filter(e=>!e.archived)}
 function exOptions(sel,{all,includeArchived,noTrainer,noSub}={}){
   const byT={};for(const e of D.exercises){if(!includeArchived&&!exShown(e)&&e.id!=sel)continue;if(noTrainer&&e.trainer)continue;(byT[e.technique||'No technique']=byT[e.technique||'No technique']||[]).push(e)}
   let h=all?'<option value="">All exercises</option>':'';
-  for(const t of Object.keys(byT).sort()){h+='<optgroup label="'+esc(t)+'">'+byT[t].map(e=>'<option value="'+e.id+'"'+(e.id==sel?' selected':'')+'>'+esc(exName(e))+(e.sub&&!noSub?' — '+esc(e.sub):'')+(e.archived?' (archived)':'')+'</option>').join('')+'</optgroup>'}
+  for(const t of Object.keys(byT).sort()){h+='<optgroup label="'+esc(t)+'">'+byT[t].map(e=>'<option value="'+e.id+'"'+(e.id==sel?' selected':'')+'>'+esc(e.name)+(e.sub&&!noSub?' — '+esc(e.sub):'')+(e.archived?' (archived)':'')+'</option>').join('')+'</optgroup>'}
   return h}
 
 // ---------- tabs ----------
@@ -1212,16 +1229,35 @@ function listDrag(e,sel,done){if(e.button>0)return;e.preventDefault();e.stopProp
 function flashRow(sel){const r=document.querySelector(sel);if(r){r.classList.remove('dropped');void r.offsetWidth;r.classList.add('dropped')}}
 function dueDrag(e){listDrag(e,'.due',(ids,id)=>{setDayOrder(ids);flashRow('#dueList .due[data-id="'+id+'"]')})}
 // Only what's still to do shows (above the Exercise card); finished ones are in the day's log below.
+// Columns: name, schedule (room for six days), technique; drag the headings to change their order (D.settings.dueCols).
+const DUECOLS={nm:'Exercise',sch:'Schedule',tech:'Technique'};
+function dueCols(){const c=(D.settings.dueCols||[]).filter(k=>DUECOLS[k]);for(const k in DUECOLS)if(!c.includes(k))c.push(k);return c}
+function placeDueCols(el,cols){cols.forEach((k,i)=>el.querySelectorAll('[data-col="'+k+'"]').forEach(x=>x.style.gridColumn=String(i+2)))}
 function renderDue(){const el=$('#dueList');if(!el)return;
   const due=dayOrdered(D.exercises.filter(e=>{if(!dueToday(e))return false;const m=minSoFar(e.id),g=+e.timeGoal||0;return(g?m<g:m<=0)||(e.id==T.ex&&elapsed()>0)}));
   $('#dueCard').hidden=!due.length;if(!due.length){el.innerHTML='';return}
-  el.innerHTML='<div class="sub" style="margin-bottom:6px">Still to practice today</div>'+due.map(e=>{const m=minSoFar(e.id),g=+e.timeGoal||0,ok=g?m>=g:m>0;
-    return'<button type="button" class="due'+(ok?' done':'')+(e.id==T.ex?' cur':'')+'" data-id="'+e.id+'">'+(due.length>1?'<span class="grip" title="Drag to change the order you practice in">⠿</span>':'')+'<span class="nm">'+esc(exName(e))+(schedDays(e)?' <small class="sub">'+esc(schedDays(e))+'</small>':'')+'</span>'+
-      (g?'<span class="pct"><i style="width:'+Math.min(100,100*m/g)+'%"></i></span><span class="sub">'+trim(Math.round(m*10)/10)+' / '+trim(g)+' min</span>':'<span class="sub">'+(m?trim(Math.round(m*10)/10)+' min':'not yet')+'</span>')+'</button>'}).join('');
-  el.querySelectorAll('.grip').forEach(g=>g.onpointerdown=dueDrag);
+  const cols=dueCols(),hg='<span class="grip">\u283F</span>';
+  el.innerHTML='<div class="sub" style="margin-bottom:6px">Still to practice today</div><span class="sch duesz" data-col="sch">Mon Tue Wed Thu Fri Sat</span>'+
+    '<div class="dueh">'+cols.map(k=>'<span data-col="'+k+'" title="Drag to move this column">'+hg+DUECOLS[k]+'</span>').join('')+'</div>'+due.map(e=>{const m=minSoFar(e.id),g=+e.timeGoal||0,ok=g?m>=g:m>0;
+    return'<button type="button" class="due'+(ok?' done':'')+(e.id==T.ex?' cur':'')+'" data-id="'+e.id+'">'+(due.length>1?'<span class="grip" title="Drag to change the order you practice in">\u283F</span>':'<span></span>')+
+      '<span class="nm" data-col="nm">'+esc(e.name)+'</span><span class="sch" data-col="sch">'+esc(schedDays(e))+'</span><span data-col="tech">'+(e.technique?'<span class="tech">'+esc(e.technique)+'</span>':'')+'</span><span style="grid-column:5"></span>'+
+      (g?'<span class="pct" style="grid-column:6"><i style="width:'+Math.min(100,100*m/g)+'%"></i></span><span class="sub" style="grid-column:7">'+trim(Math.round(m*10)/10)+' / '+trim(g)+' min</span>':'<span style="grid-column:6"></span><span class="sub" style="grid-column:7">'+(m?trim(Math.round(m*10)/10)+' min':'not yet')+'</span>')+'</button>'}).join('');
+  placeDueCols(el,cols);
+  el.querySelectorAll('.due .grip').forEach(g=>g.onpointerdown=dueDrag);
+  el.querySelectorAll('.dueh>span').forEach(h=>h.onpointerdown=dueColDrag);
   el.querySelectorAll('.due').forEach(b=>b.onclick=async()=>{if(DUEDRAG)return;const id=+b.dataset.id,x=exById(id);
     if(x&&x.trainer){show('trainer');return}   // the Fretboard Trainer keeps its own time
     if(id!=T.ex)await chooseEx(id);if(T.ex==id)countdownToGoal(x)})}
+// drag a heading left or right: the column moves in every row as you go
+function dueColDrag(e){if(e.button>0)return;e.preventDefault();const h=e.currentTarget,k=h.dataset.col,el=$('#dueList'),cols=dueCols();
+  h.classList.add('drag');el.classList.add('dragcol');document.body.classList.add('dragging');
+  el.querySelectorAll('.due [data-col="'+k+'"]').forEach(x=>x.classList.add('colhl'));
+  const mv=ev=>{const others=[...el.querySelectorAll('.dueh>span')].filter(x=>x!=h);let i=0;
+      for(const o of others){const r=o.getBoundingClientRect();if(ev.clientX>r.left+r.width/2)i++}
+      const rest=cols.filter(c=>c!=k);rest.splice(i,0,k);if(rest.join()!=cols.join()){cols.splice(0,cols.length,...rest);placeDueCols(el,cols)}},
+    up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
+      document.body.classList.remove('dragging');el.classList.remove('dragcol');D.settings.dueCols=cols.slice();save();renderDue()};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
 // A scheduled exercise you click: the timer is reset to a countdown of what's left of its time goal today.
 // Practice still on the timer is offered for logging or discarding first, so it's never lost silently.
 async function countdownToGoal(e){const g=+(e&&e.timeGoal)||0;if(!g)return;let left=g-minToday(e.id);if(left<=0)return;
