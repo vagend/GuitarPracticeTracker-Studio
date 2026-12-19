@@ -10,6 +10,7 @@ window.STUDIO_CHANGES = [
   ['0.9.9', 'Dec 19, 2026', [
     'Starting up is much faster with an exercise folder: Studio only reads the exercise files that changed since last time, and reads them without freezing the window.',
     'Starting up: the tab sounds are unpacked in the background, so the window doesn\u2019t wait for them.',
+    'Starting up: the window shows your color scheme straight away instead of a white screen, and your amp plugin loads just after the page appears.',
     'Settings \u203a Audio shows how long each step took the last time Studio started (audio interface, window, page, your plugin, and the steps inside the page).',
   ]],
   ['0.9.8', 'Dec 18, 2026', [

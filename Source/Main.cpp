@@ -1,6 +1,9 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <thread>
+#if JUCE_MAC
+bool studioClearWebViews (void* nativeView, float r, float g, float b);   // Source/MacWebView.mm
+#endif
 #include "AudioEngine.h"
 
 #if JUCE_MAC
@@ -431,7 +434,7 @@ public:
 // The whole window is the practice app. Studio's controls live in the app's Settings tab
 // (added by web/studio.js), which talks to this class through "studio" events.
 // Both web views (the practice page and the tab window) share these: same files, same data folder.
-juce::WebBrowserComponent::Options studioWebOptions (const juce::File& dataFolder)
+juce::WebBrowserComponent::Options studioWebOptions (const juce::File& dataFolder, juce::Colour background = juce::Colour (0xff15181d))
 {
     return juce::WebBrowserComponent::Options{}
                .withNativeIntegrationEnabled()
@@ -439,7 +442,8 @@ juce::WebBrowserComponent::Options studioWebOptions (const juce::File& dataFolde
                .withBackend (juce::WebBrowserComponent::Options::Backend::webview2)
                .withWinWebView2Options (juce::WebBrowserComponent::Options::WinWebView2{}
                                             .withUserDataFolder (dataFolder.getChildFile ("WebView"))
-                                            .withStatusBarDisabled())
+                                            .withStatusBarDisabled()
+                                            .withBackgroundColour (background))   // not white before the page draws
                .withResourceProvider ([] (const juce::String& p) { return serveWebFile (p); });
 }
 
@@ -452,7 +456,8 @@ public:
         : engine (e), settings (props), appData (dataFolder)
     {
         const juce::Component::SafePointer<MainComponent> self (this);
-        auto options = studioWebOptions (dataFolder)
+        pageBg = juce::Colour::fromString (settings.getValue ("pageBg", "ff15181d"));
+        auto options = studioWebOptions (dataFolder, pageBg)
                            .withEventListener ("studio", [self] (const juce::var& msg)
                            {
                                juce::MessageManager::callAsync ([safe = self, msg]
@@ -493,6 +498,19 @@ public:
     }
 
     void resized() override { web->setBounds (getLocalBounds()); }
+    void paint (juce::Graphics& g) override { g.fillAll (pageBg); }
+    void parentHierarchyChanged() override { clearWebViewBackground(); }
+
+    // Mac: the page's web view is see-through until the page draws, so the window shows the page's color
+    // (saved from last time) instead of white.
+    void clearWebViewBackground()
+    {
+       #if JUCE_MAC
+        if (! webCleared)
+            if (auto* peer = getPeer())
+                webCleared = studioClearWebViews (peer->getNativeHandle(), pageBg.getFloatRed(), pageBg.getFloatGreen(), pageBg.getFloatBlue());
+       #endif
+    }
 
 private:
     // Requests from the page (web/studio.js).
@@ -523,9 +541,18 @@ private:
         else if (action == "exercise") switchExercise (msg.getProperty ("id", {}).toString());
         else if (action == "list")   sendPluginList();
         else if (action == "checkUpdate") checkForUpdate (true);
+        else if (action == "pageDrawn") pageWasDrawn();
         else if (action == "theme")
         {
             studioLook().setFrom (msg);
+            {   // the page's background, for the window before the page draws next time
+                const auto bg = msg.getProperty ("bg", {}).toString().trimCharactersAtStart ("#");
+                if (bg.length() == 6 && bg.containsOnly ("0123456789abcdefABCDEF"))
+                {
+                    pageBg = juce::Colour::fromString ("ff" + bg);
+                    settings.setValue ("pageBg", pageBg.toString());
+                }
+            }
             for (auto* w : { audioWindow.get(), chooserWindow.get(), editorWindow.get(), tabWindow.get() })
                 if (w != nullptr) { w->sendLookAndFeelChange(); matchTitleBar (*w); w->repaint(); }
             if (auto* top = getTopLevelComponent())
@@ -712,6 +739,12 @@ private:
         storeCurrentExercisePlugin();
         currentExercise = exId;
 
+        if (! pageDrawn)
+        {
+            pluginWaiting = true;   // loads once the page has drawn, so starting up isn't a blank window
+            sendStatus();
+            return;
+        }
         if (loadingFor.isNotEmpty())
         {
             sendStatus();
@@ -1037,8 +1070,32 @@ private:
             message = "Your audio interface isn't connected: sound plays through your computer and there's no guitar input until it's back. Studio switches back on its own.";
     }
 
+    // The page is on screen: now the exercise's plugin (loading it can keep Studio busy for a moment).
+    void pageWasDrawn()
+    {
+        if (pageDrawn)
+            return;
+        pageDrawn = true;
+        if (pluginWaiting)
+        {
+            pluginWaiting = false;
+            const juce::Component::SafePointer<MainComponent> self (this);
+            juce::Timer::callAfterDelay (100, [self]
+            {
+                if (self == nullptr)
+                    return;
+                if (self->loadingFor.isEmpty())
+                    self->applyExercise();
+                self->sendStatus();
+            });
+        }
+    }
+
     void timerCallback() override
     {
+        clearWebViewBackground();
+        if (! pageDrawn && sinceStart() > 4000)
+            pageWasDrawn();   // in case the page never says so
         {   // how long Studio itself couldn't respond (a plugin working on Studio's main thread, for example)
             auto& s = startup();
             const double now = sinceStart();
@@ -1238,7 +1295,9 @@ private:
     juce::String message;
     juce::String currentExercise, loadingFor;
     bool usingDefault = false;   // the current exercise has no plugin of its own and uses the default
-    std::thread soundFontLoader;   // unpacks the tab's SoundFont while Studio starts
+    std::thread soundFontLoader;
+    juce::Colour pageBg;
+    bool webCleared = false, pageDrawn = false, pluginWaiting = false;   // unpacks the tab's SoundFont while Studio starts
     juce::var exercisePlugins;
     bool sentFirstStatus = false;
     bool listening = false;

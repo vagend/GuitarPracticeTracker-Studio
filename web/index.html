@@ -2981,7 +2981,7 @@ if(T.mode=='down'&&running()&&elapsed()<T.target){/* reloaded mid-countdown: chi
 {const s=exStats(T.ex);if(s.lastB)$('#bpm').value=trim(s.lastB.bpm)}
 show((location.hash||'').slice(1)||'practice');
 if(T.done)openLog();
-PT.m('shown');requestAnimationFrame(()=>requestAnimationFrame(()=>PT.m('drawn')));addEventListener('load',()=>PT.m('loaded'));
+PT.m('shown');requestAnimationFrame(()=>requestAnimationFrame(()=>{PT.m('drawn');try{studioSend({action:'pageDrawn'})}catch(e){}}));addEventListener('load',()=>PT.m('loaded'));
 </script>
 </body>
 </html>

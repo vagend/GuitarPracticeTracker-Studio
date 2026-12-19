@@ -49,6 +49,9 @@ target_sources(GuitarPracticeStudio
     PRIVATE
         Source/Main.cpp
         Source/StbVorbis.c)
+if(APPLE)
+    target_sources(GuitarPracticeStudio PRIVATE Source/MacWebView.mm)   # web views without their white background
+endif()
 
 target_compile_definitions(GuitarPracticeStudio
     PRIVATE
