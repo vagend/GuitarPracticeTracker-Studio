@@ -982,7 +982,7 @@ function renderPractice(){
     ['Total',fmtMin(s.tot)]
   ]
    .map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+(s.last&&s.last.effort?'<div><span>Last effort</span><b style="font-size:15px">'+effHtml(s.last.effort)+'</b></div>':'')+(ex.notes?'<div style="grid-column:1/-1"><span>Notes</span><div>'+esc(ex.notes)+'</div></div>':''):(hasPracticeEx()?'<div>No exercise selected</div>':'<div class="firstex" style="grid-column:1/-1"><b>No exercises yet</b><p class="sub">Add the things you practice — a lick, a scale, a song — with a goal tempo if it has one. The Fretboard tab is ready to use any time.</p><button class="primary" id="exFirst">+ Add your first exercise</button></div>');
-  $('#exSel').hidden=!hasPracticeEx();$('#editEx').hidden=!ex;$('#openTab').hidden=!ex||ex.trainer||!ex.tab;const fx=$('#exFirst');if(fx)fx.onclick=()=>editEx(null);
+  $('#exSel').hidden=!hasPracticeEx();$('#editEx').hidden=!ex;$('#openTab').hidden=!ex||ex.trainer||!ex.tab;tabBtn();const fx=$('#exFirst');if(fx)fx.onclick=()=>editEx(null);
   const ls=$('#ladSec');ls.hidden=!ex||ex.trainer||!usesMet(ex);$('#lenRow').hidden=!ex||ex.trainer;
   if(ex&&!ex.trainer){if(ls.open!=(D.settings.ladOpen!==false))ls.open=D.settings.ladOpen!==false;
     if(document.activeElement!=$('#exLen'))$('#exLen').value=ex.lenBars||1;
@@ -1768,10 +1768,14 @@ const TABWIN={open:false,ex:null,lastPos:''};
 function tabSend(m){try{if(window.__JUCE__&&window.__JUCE__.backend){window.__JUCE__.backend.emitEvent('studio',{action:'tab',msg:m});return}}catch(e){}
   // in a plain browser (testing): an ordinary pop-up window
   if(m.type=='open'&&(!TABWIN.w||TABWIN.w.closed))TABWIN.w=window.open('tab.html','gptab','width=1100,height=700');
+  if(m.type=='close'){if(TABWIN.w&&!TABWIN.w.closed)TABWIN.w.close();TABWIN.w=null;return}
   if(TABWIN.w&&!TABWIN.w.closed){if(TABWIN.wReady)TABWIN.w.postMessage(m,'*');else(TABWIN.queue=TABWIN.queue||[]).push(m)}}
+// Open tab / Close tab: the button says what it will do
+function tabBtn(){const b=$('#openTab');try{if(b)b.textContent=TABWIN.open?'Close tab':'Open tab'}catch(e){}}
+function closeTab(){TABWIN.open=false;TABWIN.wReady=false;tabSend({type:'close'});tabBtn()}
 function tabColors(){const cs=getComputedStyle(document.documentElement),v=n=>cs.getPropertyValue(n).trim();
   return{paper:D.settings.tabColors=='paper',bg:v('--bg'),card:v('--card'),fg:v('--fg'),mut:v('--mut'),line:v('--line'),acc:v('--acc'),accfg:v('--accfg')}}
-function openTab(){const ex=exById(T.ex);if(!ex||!ex.tab)return;TABWIN.open=true;TABWIN.ex=ex.id;TABWIN.lastPos='';
+function openTab(){const ex=exById(T.ex);if(!ex||!ex.tab)return;TABWIN.open=true;tabBtn();TABWIN.ex=ex.id;TABWIN.lastPos='';
   tabSend({type:'open',ex:ex.id,name:ex.name,technique:ex.technique||'',kind:ex.tab.kind,data:ex.tab.data,sel:ex.tabSel||null,track:ex.tabTrack||0,colors:tabColors(),canEdit:!!(STUDIO_APP&&ex.tab.path),sound:hearTab(ex),canSound:!!(STUDIO_APP&&tabOn(ex)),prog:ex.tabProgram??null,mix:ex.tabMix||{},vol:+(MC().tabVol??.8)});
   TABWIN.lastTr='';tabTransport()}
 // keeps the tab window's Play/Pause and Stop showing the same as this page's
@@ -1781,7 +1785,7 @@ function tabTheme(){if(TABWIN.open)tabSend({type:'theme',colors:tabColors()})}
 function tabPos(bar,frac){if(!TABWIN.open)return;const k=bar+':'+frac.toFixed(3);if(k==TABWIN.lastPos)return;TABWIN.lastPos=k;tabSend({type:'pos',bar,frac})}
 function tabFromWindow(m){if(!m||!m.type)return;
   if(m.type=='ready'){TABWIN.wReady=true;const q=TABWIN.queue||[];TABWIN.queue=[];if(TABWIN.open&&!q.some(x=>x.type=='open'))openTab();else q.forEach(x=>tabSend(x));return}
-  if(m.type=='closed'){TABWIN.open=false;TABWIN.wReady=false;return}
+  if(m.type=='closed'){TABWIN.open=false;TABWIN.wReady=false;tabBtn();return}
   // the tab window's own Play/Pause and Stop: the same as pressing them here
   if(m.type=='transport'){if(m.cmd=='stop')$('#metStop').click();else $('#metGo').click();return}
   if(m.type=='tabVol'){mixSet('tab',m.v);return}
@@ -1808,7 +1812,7 @@ function tabFrom(ex,i){if(!ex||ex.id!=T.ex||ex.trainer||!ex.tab||!ex.tab.info)re
   else{MET.from={ex:ex.id,bar:i,free};tabPos(i,0)}
   renderMet()}
 try{if(window.__JUCE__&&window.__JUCE__.backend)window.__JUCE__.backend.addEventListener('studioTab',m=>tabFromWindow(m))}catch(e){}
-$('#openTab').onclick=openTab;
+$('#openTab').onclick=()=>TABWIN.open?closeTab():openTab();
 $('#stTabCol').onchange=e=>{D.settings.tabColors=e.target.value;save();tabTheme()};
 
 // ---- the exercise editor's tab section ----

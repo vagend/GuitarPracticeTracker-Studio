@@ -8,6 +8,7 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.8', 'Dec 18, 2026', [
+    'Open tab becomes Close tab while the tab window is open.',
     'Still to practice today: the exercise, its schedule and its technique each have their own column, lined up. Drag a column heading (Exercise, Schedule, Technique) to change their order. The exercise menu on the Practice page shows just the names, since it\u2019s already grouped by technique.',
     'Practice order: Still to practice today keeps one order, whichever routine is selected. Change it by dragging the \u283F handle there, or on the Exercises page: click the # column, then drag. The exercise you drag is highlighted.',
     'Exercises page: tick two or more exercises and click Edit\u2026 to change them together: days, time goal, technique, beats per bar, goal tempo, ladder settings, metronome and archived. Only what you change is set on all of them; the rest stays as each one has it. \u201cNo days\u201d takes them off the schedule.',
