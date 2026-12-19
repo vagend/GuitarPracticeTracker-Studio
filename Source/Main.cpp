@@ -36,7 +36,7 @@ const juce::String appName (JUCE_APPLICATION_NAME_STRING);   // "Guitar Practice
 
 // How long each step of starting up took, in ms since Studio started (Settings > Audio shows it).
 struct StartupTimes { double t0 = juce::Time::getMillisecondCounterHiRes(), audio = 0, window = 0, page = 0, soundFont = -1,
-                      lastTick = 0, busy = 0, busyFrom = 0; };   // busy: Studio's longest stall in its first 30 s
+                      lastTick = 0, busy = 0, busyFrom = 0, slowest = 0, slowestAt = 0; juce::String slowestAction; };   // busy: Studio's longest stall in its first 30 s
 StartupTimes& startup() { static StartupTimes s; return s; }
 double sinceStart() { return juce::Time::getMillisecondCounterHiRes() - startup().t0; }
 const juce::String releaseFiles (STUDIO_RELEASE_URL);
@@ -502,6 +502,13 @@ private:
         if (startup().page == 0)
             startup().page = sinceStart();   // the page is up and talking
         if (action == "startupTimes") { sendStartupTimes(); return; }
+        const double began = juce::Time::getMillisecondCounterHiRes();
+        const juce::ScopeGuard timed { [action, began]   // the page's slowest request in Studio's first 30 s
+        {
+            auto& s = startup();
+            const double took = juce::Time::getMillisecondCounterHiRes() - began, at = began - s.t0;
+            if (at < 30000 && took > s.slowest) { s.slowest = took; s.slowestAt = at; s.slowestAction = action; }
+        } };
 
         if      (action == "audio")  showAudioSettings();
         else if (action == "scan")   showPluginChooser();
@@ -843,6 +850,9 @@ private:
         o->setProperty ("soundFont", s.soundFont);
         o->setProperty ("busy", s.busy);
         o->setProperty ("busyFrom", s.busyFrom);
+        o->setProperty ("slowest", s.slowest);
+        o->setProperty ("slowestAt", s.slowestAt);
+        o->setProperty ("slowestAction", s.slowestAction);
         if (engine.firstPluginDone > 0)
         {
             o->setProperty ("pluginFrom", engine.firstPluginStart - s.t0);

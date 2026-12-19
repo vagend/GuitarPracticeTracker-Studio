@@ -572,6 +572,7 @@ window.STUDIO_CHANGES = [
         if (t.plugin) parts.push(t.plugin + ' loaded at ' + s(t.pluginDone) + ' (it took ' + s(t.pluginDone - t.pluginFrom) + ')');
         else parts.push('no plugin loaded yet');
         if (t.busy > 300) parts.push('Studio stalled for ' + s(t.busy) + ' from ' + s(t.busyFrom));
+        if (t.slowest > 100) parts.push('slowest request \u201c' + t.slowestAction + '\u201d took ' + s(t.slowest) + ' at ' + s(t.slowestAt));
         d.textContent = 'Last start: ' + parts.join(' \u00b7 ');
         var P = window.PT;
         if (P) {
