@@ -1,5 +1,6 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_extra/juce_gui_extra.h>
+#include <thread>
 #include "AudioEngine.h"
 
 #if JUCE_MAC
@@ -32,6 +33,11 @@ namespace
  #define STUDIO_TEST 0
 #endif
 const juce::String appName (JUCE_APPLICATION_NAME_STRING);   // "Guitar Practice Studio" or "... Test"
+
+// How long each step of starting up took, in ms since Studio started (Settings > Audio shows it).
+struct StartupTimes { double t0 = juce::Time::getMillisecondCounterHiRes(), audio = 0, window = 0, page = 0, soundFont = -1; };
+StartupTimes& startup() { static StartupTimes s; return s; }
+double sinceStart() { return juce::Time::getMillisecondCounterHiRes() - startup().t0; }
 const juce::String releaseFiles (STUDIO_RELEASE_URL);
 
 #if JUCE_MAC
@@ -459,7 +465,13 @@ public:
         web->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
 
         loadExercisePlugins();
-        engine.tabSynth.load (getWebFolder().getChildFile ("vendor/soundfont/MuseScore_General-guitars.sf3"));
+        // the tab's SoundFont is unpacked in the background, so the window doesn't wait for it
+        soundFontLoader = std::thread ([this, file = getWebFolder().getChildFile ("vendor/soundfont/MuseScore_General-guitars.sf3")]
+        {
+            const double t = juce::Time::getMillisecondCounterHiRes();
+            engine.tabSynth.load (file);
+            startup().soundFont = juce::Time::getMillisecondCounterHiRes() - t;
+        });
 
         engine.knownPlugins.addChangeListener (this);
         engine.deviceManager.addChangeListener (this);
@@ -469,6 +481,8 @@ public:
 
     ~MainComponent() override
     {
+        if (soundFontLoader.joinable())
+            soundFontLoader.join();
         storeCurrentExercisePlugin();
         engine.knownPlugins.removeChangeListener (this);
         engine.deviceManager.removeChangeListener (this);
@@ -484,6 +498,9 @@ private:
     void handleAction (const juce::var& msg)
     {
         const auto action = msg.getProperty ("action", {}).toString();
+        if (startup().page == 0)
+            startup().page = sinceStart();   // the page is up and talking
+        if (action == "startupTimes") { sendStartupTimes(); return; }
 
         if      (action == "audio")  showAudioSettings();
         else if (action == "scan")   showPluginChooser();
@@ -813,6 +830,25 @@ private:
     }
 
     // Tells the page which plugin is loaded, whether it's muted, and the audio setup.
+    void sendStartupTimes()
+    {
+        if (web == nullptr)
+            return;
+        const auto& s = startup();
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("audio", s.audio);
+        o->setProperty ("window", s.window);
+        o->setProperty ("page", s.page);
+        o->setProperty ("soundFont", s.soundFont);
+        if (engine.firstPluginDone > 0)
+        {
+            o->setProperty ("pluginFrom", engine.firstPluginStart - s.t0);
+            o->setProperty ("pluginDone", engine.firstPluginDone - s.t0);
+            o->setProperty ("plugin", engine.firstPluginName);
+        }
+        web->emitEventIfBrowserIsVisible ("studioStartup", juce::var (o));
+    }
+
     void sendStatus()
     {
         if (web == nullptr || ! web->ready)
@@ -1180,6 +1216,7 @@ private:
     juce::String message;
     juce::String currentExercise, loadingFor;
     bool usingDefault = false;   // the current exercise has no plugin of its own and uses the default
+    std::thread soundFontLoader;   // unpacks the tab's SoundFont while Studio starts
     juce::var exercisePlugins;
     bool sentFirstStatus = false;
     bool listening = false;
@@ -1719,10 +1756,13 @@ public:
         const auto dataFolder = settings->getFile().getParentDirectory();
         dataFolder.createDirectory();
 
+        startup();   // the clock for Settings > Audio's startup times starts here
         engine = std::make_unique<AudioEngine> (*settings);
+        startup().audio = sinceStart();
         mainWindow = std::make_unique<MainWindow> (getApplicationName(),
                                                    new MainComponent (*engine, *settings, dataFolder),
                                                    *settings);
+        startup().window = sinceStart();
     }
 
     void shutdown() override

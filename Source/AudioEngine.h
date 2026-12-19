@@ -166,6 +166,8 @@ public:
         return (dev->getOutputLatencyInSamples() + dev->getCurrentBufferSizeSamples()) / dev->getCurrentSampleRate();
     }
     juce::KnownPluginList knownPlugins;
+    double firstPluginStart = 0, firstPluginDone = 0;   // juce::Time::getMillisecondCounterHiRes()
+    juce::String firstPluginName;
 
     //==============================================================================
     // Message thread only.
@@ -189,10 +191,20 @@ public:
                      juce::MemoryBlock stateToApply,
                      std::function<void (const juce::String&)> done)
     {
+        const double started = juce::Time::getMillisecondCounterHiRes();
         formatManager.createPluginInstanceAsync (pd, sampleRate, blockSize,
-            [this, pd, stateToApply, done] (std::unique_ptr<juce::AudioPluginInstance> instance,
-                                            const juce::String& error)
+            [this, pd, stateToApply, done, started] (std::unique_ptr<juce::AudioPluginInstance> instance,
+                                                     const juce::String& error)
             {
+                const juce::ScopeGuard timed { [this, pd, started]
+                {
+                    if (firstPluginDone == 0)   // the first plugin after starting (Settings > Audio shows how long it took)
+                    {
+                        firstPluginStart = started;
+                        firstPluginDone = juce::Time::getMillisecondCounterHiRes();
+                        firstPluginName = pd.name;
+                    }
+                } };
                 if (instance == nullptr)
                 {
                     if (done) done (error.isNotEmpty() ? error : juce::String ("The plugin could not be loaded."));

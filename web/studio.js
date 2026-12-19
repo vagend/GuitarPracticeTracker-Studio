@@ -7,6 +7,10 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.9', 'Dec 19, 2026', [
+    'Starting up: the tab sounds are unpacked in the background, so the window doesn\u2019t wait for them.',
+    'Settings \u203a Audio shows how long each step took the last time Studio started (audio interface, window, page, your plugin).',
+  ]],
   ['0.9.8', 'Dec 18, 2026', [
     'Open tab becomes Close tab while the tab window is open.',
     'Still to practice today: the exercise, its schedule and its technique each have their own column, lined up. Drag a column heading (Exercise, Schedule, Technique) to change their order. The exercise menu on the Practice page shows just the names, since it\u2019s already grouped by technique.',
@@ -363,6 +367,7 @@ window.STUDIO_CHANGES = [
   // Settings > Audio: the default plugin
   function renderDefault() {
     var d = el('stDefPlug'); if (!d) return;
+    send('startupTimes');
     d.innerHTML = st.defaultPlugin
       ? 'Default plugin: <b></b> <button id="stDefClear" style="margin-left:8px">Clear</button>'
       : 'Default plugin: none. Load a plugin on an exercise, click \u25be and choose \u201cMake default\u201d.';
@@ -497,6 +502,7 @@ window.STUDIO_CHANGES = [
         '<button id="stScan">Scan for plugins…</button></div>' +
         '<p class="sub" id="stDev" style="margin:10px 0 0"></p>' +
         '<p class="sub" id="stDefPlug" style="margin:8px 0 0" title="Exercises without a plugin of their own use the default plugin"></p>' +
+        '<p class="sub" id="stStart" style="margin:8px 0 0" title="How long each step took when Studio last started, counted from when you opened it"></p>' +
         '<div class="row" style="gap:10px;align-items:center;margin-top:8px"><span class="sub">Input level</span>' +
         '<span class="fxmeter" style="max-width:260px" title="Input level"><i id="fxLvl"></i></span></div>';
       audio.parentNode.insertBefore(card, audio);
@@ -556,6 +562,16 @@ window.STUDIO_CHANGES = [
         }
         studioMuteListeners.forEach(function (f) { try { f(st.muted); } catch (e) {} });
         if (pick.open) { renderFoot(); renderList(); }
+      });
+      // Settings > Audio: how long starting up took, step by step
+      backend.addEventListener('studioStartup', function (t) {
+        var d = el('stStart'); if (!d || !t) return;
+        var s = function (ms) { return (Math.round(ms / 100) / 10).toFixed(1) + ' s'; };
+        var parts = ['audio interface ready ' + s(t.audio), 'window ' + s(t.window), 'page ' + s(t.page)];
+        if (t.soundFont >= 0) parts.push('tab sounds unpacked in ' + s(t.soundFont));
+        if (t.plugin) parts.push(t.plugin + ' loaded at ' + s(t.pluginDone) + ' (it took ' + s(t.pluginDone - t.pluginFrom) + ')');
+        else parts.push('no plugin loaded yet');
+        d.textContent = 'Last start: ' + parts.join(' \u00b7 ');
       });
       backend.addEventListener('studioPlugins', function (p) {
         plugins = p.plugins || []; recent = p.recent || [];
