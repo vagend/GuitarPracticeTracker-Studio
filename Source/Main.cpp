@@ -37,11 +37,8 @@ namespace
 #endif
 const juce::String appName (JUCE_APPLICATION_NAME_STRING);   // "Guitar Practice Studio" or "... Test"
 
-// How long each step of starting up took, in ms since Studio started (Settings > Audio shows it).
-struct StartupTimes { double t0 = juce::Time::getMillisecondCounterHiRes(), audio = 0, window = 0, page = 0, soundFont = -1,
-                      lastTick = 0, busy = 0, busyFrom = 0, slowest = 0, slowestAt = 0; juce::String slowestAction; };   // busy: Studio's longest stall in its first 30 s
-StartupTimes& startup() { static StartupTimes s; return s; }
-double sinceStart() { return juce::Time::getMillisecondCounterHiRes() - startup().t0; }
+const double studioStarted = juce::Time::getMillisecondCounterHiRes();
+double sinceStart() { return juce::Time::getMillisecondCounterHiRes() - studioStarted; }
 const juce::String releaseFiles (STUDIO_RELEASE_URL);
 
 #if JUCE_MAC
@@ -474,9 +471,7 @@ public:
         // the tab's SoundFont is unpacked in the background, so the window doesn't wait for it
         soundFontLoader = std::thread ([this, file = getWebFolder().getChildFile ("vendor/soundfont/MuseScore_General-guitars.sf3")]
         {
-            const double t = juce::Time::getMillisecondCounterHiRes();
             engine.tabSynth.load (file);
-            startup().soundFont = juce::Time::getMillisecondCounterHiRes() - t;
         });
 
         engine.knownPlugins.addChangeListener (this);
@@ -517,16 +512,6 @@ private:
     void handleAction (const juce::var& msg)
     {
         const auto action = msg.getProperty ("action", {}).toString();
-        if (startup().page == 0)
-            startup().page = sinceStart();   // the page is up and talking
-        if (action == "startupTimes") { sendStartupTimes(); return; }
-        const double began = juce::Time::getMillisecondCounterHiRes();
-        const juce::ScopeGuard timed { [action, began]   // the page's slowest request in Studio's first 30 s
-        {
-            auto& s = startup();
-            const double took = juce::Time::getMillisecondCounterHiRes() - began, at = began - s.t0;
-            if (at < 30000 && took > s.slowest) { s.slowest = took; s.slowestAt = at; s.slowestAction = action; }
-        } };
 
         if      (action == "audio")  showAudioSettings();
         else if (action == "scan")   showPluginChooser();
@@ -871,30 +856,6 @@ private:
     }
 
     // Tells the page which plugin is loaded, whether it's muted, and the audio setup.
-    void sendStartupTimes()
-    {
-        if (web == nullptr)
-            return;
-        const auto& s = startup();
-        auto* o = new juce::DynamicObject();
-        o->setProperty ("audio", s.audio);
-        o->setProperty ("window", s.window);
-        o->setProperty ("page", s.page);
-        o->setProperty ("soundFont", s.soundFont);
-        o->setProperty ("busy", s.busy);
-        o->setProperty ("busyFrom", s.busyFrom);
-        o->setProperty ("slowest", s.slowest);
-        o->setProperty ("slowestAt", s.slowestAt);
-        o->setProperty ("slowestAction", s.slowestAction);
-        if (engine.firstPluginDone > 0)
-        {
-            o->setProperty ("pluginFrom", engine.firstPluginStart - s.t0);
-            o->setProperty ("pluginDone", engine.firstPluginDone - s.t0);
-            o->setProperty ("plugin", engine.firstPluginName);
-        }
-        web->emitEventIfBrowserIsVisible ("studioStartup", juce::var (o));
-    }
-
     void sendStatus()
     {
         if (web == nullptr || ! web->ready)
@@ -1096,15 +1057,6 @@ private:
         clearWebViewBackground();
         if (! pageDrawn && sinceStart() > 4000)
             pageWasDrawn();   // in case the page never says so
-        {   // how long Studio itself couldn't respond (a plugin working on Studio's main thread, for example)
-            auto& s = startup();
-            const double now = sinceStart();
-            if (now < 30000)
-            {
-                if (s.lastTick > 0 && now - s.lastTick > s.busy) { s.busy = now - s.lastTick; s.busyFrom = s.lastTick; }
-                s.lastTick = now;
-            }
-        }
         if (web == nullptr || ! web->ready)
             return;
 
@@ -1851,13 +1803,10 @@ public:
         const auto dataFolder = settings->getFile().getParentDirectory();
         dataFolder.createDirectory();
 
-        startup();   // the clock for Settings > Audio's startup times starts here
         engine = std::make_unique<AudioEngine> (*settings);
-        startup().audio = sinceStart();
         mainWindow = std::make_unique<MainWindow> (getApplicationName(),
                                                    new MainComponent (*engine, *settings, dataFolder),
                                                    *settings);
-        startup().window = sinceStart();
     }
 
     void shutdown() override

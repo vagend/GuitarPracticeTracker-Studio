@@ -11,7 +11,6 @@ window.STUDIO_CHANGES = [
     'Starting up is much faster with an exercise folder: Studio only reads the exercise files that changed since last time, and reads them without freezing the window.',
     'Starting up: the tab sounds are unpacked in the background, so the window doesn\u2019t wait for them.',
     'Starting up: the window shows your color scheme straight away instead of a white screen, and your amp plugin loads just after the page appears.',
-    'Settings \u203a Audio shows how long each step took the last time Studio started (audio interface, window, page, your plugin, and the steps inside the page).',
   ]],
   ['0.9.8', 'Dec 18, 2026', [
     'Open tab becomes Close tab while the tab window is open.',
@@ -369,7 +368,6 @@ window.STUDIO_CHANGES = [
   // Settings > Audio: the default plugin
   function renderDefault() {
     var d = el('stDefPlug'); if (!d) return;
-    send('startupTimes');
     d.innerHTML = st.defaultPlugin
       ? 'Default plugin: <b></b> <button id="stDefClear" style="margin-left:8px">Clear</button>'
       : 'Default plugin: none. Load a plugin on an exercise, click \u25be and choose \u201cMake default\u201d.';
@@ -504,7 +502,6 @@ window.STUDIO_CHANGES = [
         '<button id="stScan">Scan for plugins…</button></div>' +
         '<p class="sub" id="stDev" style="margin:10px 0 0"></p>' +
         '<p class="sub" id="stDefPlug" style="margin:8px 0 0" title="Exercises without a plugin of their own use the default plugin"></p>' +
-        '<p class="sub" id="stStart" style="margin:8px 0 0" title="How long each step took when Studio last started, counted from when you opened it"></p>' +
         '<div class="row" style="gap:10px;align-items:center;margin-top:8px"><span class="sub">Input level</span>' +
         '<span class="fxmeter" style="max-width:260px" title="Input level"><i id="fxLvl"></i></span></div>';
       audio.parentNode.insertBefore(card, audio);
@@ -564,27 +561,6 @@ window.STUDIO_CHANGES = [
         }
         studioMuteListeners.forEach(function (f) { try { f(st.muted); } catch (e) {} });
         if (pick.open) { renderFoot(); renderList(); }
-      });
-      // Settings > Audio: how long starting up took, step by step
-      backend.addEventListener('studioStartup', function (t) {
-        var d = el('stStart'); if (!d || !t) return;
-        var s = function (ms) { return (Math.round(ms / 100) / 10).toFixed(1) + ' s'; };
-        var parts = ['audio interface ready ' + s(t.audio), 'window ' + s(t.window), 'page ' + s(t.page)];
-        if (t.soundFont >= 0) parts.push('tab sounds unpacked in ' + s(t.soundFont));
-        if (t.plugin) parts.push(t.plugin + ' loaded at ' + s(t.pluginDone) + ' (it took ' + s(t.pluginDone - t.pluginFrom) + ')');
-        else parts.push('no plugin loaded yet');
-        if (t.busy > 300) parts.push('Studio stalled for ' + s(t.busy) + ' from ' + s(t.busyFrom));
-        if (t.slowest > 100) parts.push('slowest request \u201c' + t.slowestAction + '\u201d took ' + s(t.slowest) + ' at ' + s(t.slowestAt));
-        d.textContent = 'Last start: ' + parts.join(' \u00b7 ');
-        var P = window.PT;
-        if (P) {
-          var m = {}; P.t.forEach(function (x) { if (!(x[0] in m)) m[x[0]] = x[1]; });
-          var q = ['script ' + s(m.script || 0)];
-          if (m.code != null) q.push('code ' + s(m.code)); if (m.setup != null) q.push('set up ' + s(m.setup));
-          if (m.shown != null) q.push('shown ' + s(m.shown)); if (m.drawn != null) q.push('drawn ' + s(m.drawn)); if (m.loaded != null) q.push('loaded ' + s(m.loaded));
-          if (P.gap > 300) q.push('longest freeze ' + s(P.gap) + ' from ' + s(P.gapAt) + ' (after \u201c' + P.gapAfter + '\u201d)');
-          d.textContent += ' \u2014 inside the page, counted from when it started loading: ' + q.join(' \u00b7 ');
-        }
       });
       backend.addEventListener('studioPlugins', function (p) {
         plugins = p.plugins || []; recent = p.recent || [];
