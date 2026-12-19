@@ -45,7 +45,9 @@ say "Putting it in Applications..."
 mkdir -p "$DEST"
 rsync -a --delete "$APP/" "$DEST/"
 # when it was built: the app shows "TEST built here <date>" at the top, next to the version
-date '+%b %-d, %-I:%M %p' > "$DEST/Contents/Resources/web/local-build.txt"
+# and from which change, so it can be matched with the Windows Test build (git comes with the build tools)
+REV=$(git rev-parse --short HEAD 2>/dev/null)
+echo "$(date '+%b %-d, %-I:%M %p')${REV:+ from $REV}" > "$DEST/Contents/Resources/web/local-build.txt"
 # ad-hoc signature, as on GitHub (macOS may ask again for microphone access after a rebuild)
 codesign --force --deep --sign - "$DEST" >>"$LOG" 2>&1 || fail "Couldn't sign the app. The details are in $LOG."
 
