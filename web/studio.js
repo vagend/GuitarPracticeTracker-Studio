@@ -9,7 +9,7 @@
 window.STUDIO_CHANGES = [
   ['0.9.9', 'Dec 19, 2026', [
     'Starting up: the tab sounds are unpacked in the background, so the window doesn\u2019t wait for them.',
-    'Settings \u203a Audio shows how long each step took the last time Studio started (audio interface, window, page, your plugin).',
+    'Settings \u203a Audio shows how long each step took the last time Studio started (audio interface, window, page, your plugin, and the steps inside the page).',
   ]],
   ['0.9.8', 'Dec 18, 2026', [
     'Open tab becomes Close tab while the tab window is open.',
@@ -572,6 +572,15 @@ window.STUDIO_CHANGES = [
         if (t.plugin) parts.push(t.plugin + ' loaded at ' + s(t.pluginDone) + ' (it took ' + s(t.pluginDone - t.pluginFrom) + ')');
         else parts.push('no plugin loaded yet');
         d.textContent = 'Last start: ' + parts.join(' \u00b7 ');
+        var P = window.PT;
+        if (P) {
+          var m = {}; P.t.forEach(function (x) { if (!(x[0] in m)) m[x[0]] = x[1]; });
+          var q = ['script ' + s(m.script || 0)];
+          if (m.code != null) q.push('code ' + s(m.code)); if (m.setup != null) q.push('set up ' + s(m.setup));
+          if (m.shown != null) q.push('shown ' + s(m.shown)); if (m.drawn != null) q.push('drawn ' + s(m.drawn)); if (m.loaded != null) q.push('loaded ' + s(m.loaded));
+          if (P.gap > 300) q.push('longest freeze ' + s(P.gap) + ' from ' + s(P.gapAt) + ' (after \u201c' + P.gapAfter + '\u201d)');
+          d.textContent += ' \u2014 inside the page, counted from when it started loading: ' + q.join(' \u00b7 ');
+        }
       });
       backend.addEventListener('studioPlugins', function (p) {
         plugins = p.plugins || []; recent = p.recent || [];

@@ -723,6 +723,10 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
 <div id="toast" hidden></div>
 
 <script>
+// Start-up timing (Settings › Audio in Studio shows it): marks in ms since the page started loading, and the
+// longest time the page couldn't draw during its first 30 seconds.
+const PT={t:[['script',performance.now()]],m(n){this.t.push([n,performance.now()])},gap:0,gapAt:0};window.PT=PT;
+{let last=performance.now();const f=()=>{const n=performance.now();if(n-last>PT.gap){PT.gap=n-last;PT.gapAt=last;PT.gapAfter=PT.t[PT.t.length-1][0]}last=n;if(n<30000)requestAnimationFrame(f)};requestAnimationFrame(f)}
 const APP_VERSION='2.1.0';
 const CHANGES=[
 ['2.1.0','Nov 18, 2026',['The Exercise card is reorganized: Edit exercise is in its top-right corner, the technique and subdivision are one line under the name, and Goal, Best, Last time and Total sit in one row.',
@@ -764,7 +768,7 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast('Couldn’t save — browser storage is blocked or full');return false}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
 function fresh(){const d=clone(SEED);d.settings=Object.assign({},DEFSET);d.created=Date.now();return d}
-let D=LS.get('gp.data',null);
+PT.m('code');let D=LS.get('gp.data',null);
 if(!D||!Array.isArray(D.entries)||!Array.isArray(D.exercises)){D=fresh();LS.set('gp.data',D)}
 D.settings=Object.assign({},DEFSET,D.settings||{});
 D.efforts=D.efforts||clone(SEED.efforts);D.techniques=D.techniques||clone(SEED.techniques);
@@ -2968,11 +2972,12 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 addEventListener('storage',e=>{if(e.key=='fbset'){try{Object.assign(FS,JSON.parse(e.newValue||'{}'))}catch(x){}if(typeof syncInUI=='function')syncInUI()}if(e.key=='gp.data'){D=LS.get('gp.data',D);render()}});
 
 // ---------- start ----------
-buildPresets();
+PT.m('setup');buildPresets();
 if(T.mode=='down'&&running()&&elapsed()<T.target){/* reloaded mid-countdown: chime fires from tick */}
 {const s=exStats(T.ex);if(s.lastB)$('#bpm').value=trim(s.lastB.bpm)}
 show((location.hash||'').slice(1)||'practice');
 if(T.done)openLog();
+PT.m('shown');requestAnimationFrame(()=>requestAnimationFrame(()=>PT.m('drawn')));addEventListener('load',()=>PT.m('loaded'));
 </script>
 </body>
 </html>
