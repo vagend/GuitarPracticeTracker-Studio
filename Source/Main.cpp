@@ -1434,37 +1434,51 @@ private:
 
     // { path, known: { name: modified time } } -> { cmd:"read", path, files: [{ name, mod, text? }] } or { error }.
     // Only files whose modified time changed come with their text, so the page can check often.
+    // Reading happens off Studio's main thread, so a folder full of exercises (with their tabs and sounds)
+    // never freezes the window; the result goes to the page when it's ready.
     void readExerciseFolder (const juce::var& msg)
     {
         const auto path = msg.getProperty ("path", {}).toString();
-        const auto known = msg.getProperty ("known", {});
-        auto* o = new juce::DynamicObject();
-        o->setProperty ("cmd", "read");
-        o->setProperty ("path", path);
-        const juce::File dir (path);
-        if (path.isEmpty() || ! juce::File::isAbsolutePath (path) || ! dir.isDirectory())
-            o->setProperty ("error", "missing");
-        else
+        juce::StringPairArray known (false);   // file names: case matters
+        if (auto* k = msg.getProperty ("known", {}).getDynamicObject())
+            for (const auto& p : k->getProperties())
+                known.set (p.name.toString(), p.value.toString());
+        const juce::Component::SafePointer<MainComponent> self (this);
+        juce::Thread::launch ([self, path, known]
         {
-            juce::Array<juce::var> files;
-            for (const auto& entry : juce::RangedDirectoryIterator (dir, false, "*.json", juce::File::findFiles))
+            auto* o = new juce::DynamicObject();
+            juce::var result (o);
+            o->setProperty ("cmd", "read");
+            o->setProperty ("path", path);
+            const juce::File dir (path);
+            if (path.isEmpty() || ! juce::File::isAbsolutePath (path) || ! dir.isDirectory())
+                o->setProperty ("error", "missing");
+            else
             {
-                const auto& f = entry.getFile();
-                if (f.isHidden() || f.getFileName().startsWithChar ('.') || f.getSize() > 200 * 1024 * 1024)
-                    continue;
-                const auto mod = juce::String (f.getLastModificationTime().toMilliseconds()) + ":" + juce::String (f.getSize());
-                auto* e = new juce::DynamicObject();
-                e->setProperty ("name", f.getFileName());
-                e->setProperty ("mod", mod);
-                if (known.getProperty (f.getFileName(), {}).toString() != mod)
-                    e->setProperty ("text", f.loadFileAsString());
-                files.add (juce::var (e));
-                if (files.size() >= 5000)
-                    break;
+                juce::Array<juce::var> files;
+                for (const auto& entry : juce::RangedDirectoryIterator (dir, false, "*.json", juce::File::findFiles))
+                {
+                    const auto& f = entry.getFile();
+                    if (f.isHidden() || f.getFileName().startsWithChar ('.') || f.getSize() > 200 * 1024 * 1024)
+                        continue;
+                    const auto mod = juce::String (f.getLastModificationTime().toMilliseconds()) + ":" + juce::String (f.getSize());
+                    auto* e = new juce::DynamicObject();
+                    e->setProperty ("name", f.getFileName());
+                    e->setProperty ("mod", mod);
+                    if (known[f.getFileName()] != mod)
+                        e->setProperty ("text", f.loadFileAsString());
+                    files.add (juce::var (e));
+                    if (files.size() >= 5000)
+                        break;
+                }
+                o->setProperty ("files", files);
             }
-            o->setProperty ("files", files);
-        }
-        web->emitEventIfBrowserIsVisible ("studioExFolder", juce::var (o));
+            juce::MessageManager::callAsync ([self, result]
+            {
+                if (self != nullptr && self->web != nullptr)
+                    self->web->emitEventIfBrowserIsVisible ("studioExFolder", result);
+            });
+        });
     }
 
     // { path, name, text }: written to a temporary file first, then swapped in, so the other app never

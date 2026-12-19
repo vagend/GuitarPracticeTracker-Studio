@@ -2862,7 +2862,10 @@ function exfWrite(){const p=exfPath();if(!p||!EXF.loaded||EXF.err)return;exfUids
     if(c.file)studioSend({action:'exFolderDelete',path:p,name:c.file});delete st[kind][u]}
   LS.set('gp.exsync',st);if(dirty)LS.set('gp.data',D)}
 // read the folder (only files that changed come with their text)
+// What the folder held when this app last read it (st.files) comes back on starting, so files that haven't
+// changed since aren't read and sent again.
 function exfRead(then){const p=exfPath();if(!p||EXF.busy)return;EXF.busy=true;EXF.cb=then||null;
+  if(!EXF.loaded&&!Object.keys(EXF.known).length){const st=exfSt();for(const [n,v] of Object.entries(st.files||{})){EXF.known[n]=v.mod;EXF.byName[n]=v.uid?{uid:v.uid,kind:v.kind,newer:!!v.newer,o:null}:null}}
   studioSend({action:'exFolderRead',path:p,known:EXF.known});setTimeout(()=>{EXF.busy=false},15000)}
 function exfApplyEx(e,src,mod,sounds){const keep={id:e.id,uid:e.uid,pool:e.pool,poolSched:e.poolSched},days=e.days,tg=e.timeGoal;
   for(const k of Object.keys(e))delete e[k];Object.assign(e,clone(src),{id:keep.id,uid:keep.uid,mod});if(keep.pool!=null)e.pool=keep.pool;
@@ -2906,7 +2909,8 @@ function exfGot(m){EXF.busy=false;if(m.path!=exfPath())return;
     else{D.exercises=D.exercises.filter(x=>x!==e);routines().forEach(r=>{r.ex=r.ex.filter(x=>x.id!=e.id)})}}
   for(const [u] of Object.entries(st.rt))if(!present.rt.has(u)){delete st.rt[u];const r=routines().find(x=>x.uid==u&&!x.local);if(!r)continue;changed=true;
     if(D.settings.routine==r.id)setRoutine(null);D.routines=routines().filter(x=>x!==r)}
-  EXF.newer=newer;LS.set('gp.exsync',st);
+  EXF.newer=newer;st.files={};for(const [n,mod] of Object.entries(EXF.known))if(names.has(n)){const b=EXF.byName[n];st.files[n]=b?{mod,uid:b.uid,kind:b.kind,newer:b.newer}:{mod}}
+  LS.set('gp.exsync',st);
   const first=!EXF.loaded;EXF.loaded=true;EXF.link=false;
   if(changed){LS.set('gp.data',D);
     if(T.ex!=null&&!exById(T.ex)){const f=D.exercises.find(e=>!e.trainer&&exShown(e));T.ex=f?f.id:null;saveT();onExChanged()}
@@ -2923,7 +2927,7 @@ function renderExf(){const c=$('#exfCard');if(!c)return;c.hidden=!STUDIO_APP;if(
     (loc?' '+loc+' kept in this app only.':'')+(EXF.newer?' '+EXF.newer+' file'+(EXF.newer==1?' was':'s were')+' made by a newer Studio; update this app to use '+(EXF.newer==1?'it':'them')+'.':'')}
 // move exercises and routines kept in this app into the folder (ones already there by name are linked to them;
 // the folder's version is kept)
-function exfMoveIn(){EXF.known={};EXF.byName={};
+function exfMoveIn(){EXF.known={};EXF.byName={};{const st=exfSt();delete st.files;LS.set('gp.exsync',st)}
   // one already here from the folder with the same name, technique and subdivision: yours takes its place (keeping
   // your practice log and plugin) with the folder's version of the exercise
   D.exercises.filter(e=>!e.trainer&&e.local).forEach(e=>{const f=D.exercises.find(x=>!x.trainer&&!x.local&&x!==e&&x.uid&&exfKey(x)==exfKey(e));if(!f)return;
