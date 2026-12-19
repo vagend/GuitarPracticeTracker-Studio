@@ -35,7 +35,8 @@ namespace
 const juce::String appName (JUCE_APPLICATION_NAME_STRING);   // "Guitar Practice Studio" or "... Test"
 
 // How long each step of starting up took, in ms since Studio started (Settings > Audio shows it).
-struct StartupTimes { double t0 = juce::Time::getMillisecondCounterHiRes(), audio = 0, window = 0, page = 0, soundFont = -1; };
+struct StartupTimes { double t0 = juce::Time::getMillisecondCounterHiRes(), audio = 0, window = 0, page = 0, soundFont = -1,
+                      lastTick = 0, busy = 0, busyFrom = 0; };   // busy: Studio's longest stall in its first 30 s
 StartupTimes& startup() { static StartupTimes s; return s; }
 double sinceStart() { return juce::Time::getMillisecondCounterHiRes() - startup().t0; }
 const juce::String releaseFiles (STUDIO_RELEASE_URL);
@@ -840,6 +841,8 @@ private:
         o->setProperty ("window", s.window);
         o->setProperty ("page", s.page);
         o->setProperty ("soundFont", s.soundFont);
+        o->setProperty ("busy", s.busy);
+        o->setProperty ("busyFrom", s.busyFrom);
         if (engine.firstPluginDone > 0)
         {
             o->setProperty ("pluginFrom", engine.firstPluginStart - s.t0);
@@ -1026,6 +1029,15 @@ private:
 
     void timerCallback() override
     {
+        {   // how long Studio itself couldn't respond (a plugin working on Studio's main thread, for example)
+            auto& s = startup();
+            const double now = sinceStart();
+            if (now < 30000)
+            {
+                if (s.lastTick > 0 && now - s.lastTick > s.busy) { s.busy = now - s.lastTick; s.busyFrom = s.lastTick; }
+                s.lastTick = now;
+            }
+        }
         if (web == nullptr || ! web->ready)
             return;
 

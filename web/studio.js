@@ -571,6 +571,7 @@ window.STUDIO_CHANGES = [
         if (t.soundFont >= 0) parts.push('tab sounds unpacked in ' + s(t.soundFont));
         if (t.plugin) parts.push(t.plugin + ' loaded at ' + s(t.pluginDone) + ' (it took ' + s(t.pluginDone - t.pluginFrom) + ')');
         else parts.push('no plugin loaded yet');
+        if (t.busy > 300) parts.push('Studio stalled for ' + s(t.busy) + ' from ' + s(t.busyFrom));
         d.textContent = 'Last start: ' + parts.join(' \u00b7 ');
         var P = window.PT;
         if (P) {
