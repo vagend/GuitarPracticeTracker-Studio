@@ -7,6 +7,9 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.10', 'Dec 19, 2026', [
+    'Windows: drop-down lists open at their full size, without a cramped box and scroll bars.',
+  ]],
   ['0.9.9', 'Dec 19, 2026', [
     'Starting up is much faster with an exercise folder: Studio only reads the exercise files that changed since last time, and reads them without freezing the window.',
     'Starting up: the tab sounds are unpacked in the background, so the window doesn\u2019t wait for them.',

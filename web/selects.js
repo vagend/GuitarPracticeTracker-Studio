@@ -10,7 +10,8 @@
   window.__themedSelects = true;
 
   var css =
-    '.tsel-pop{position:fixed;z-index:2147483000;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;' +
+    '.tsel-pop{position:fixed;z-index:2147483000;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;' +
+    'scrollbar-width:thin;scrollbar-color:var(--line,#444) transparent;' +
     'background:var(--card,#222);color:var(--fg,#eee);border:1px solid var(--line,#444);border-radius:8px;' +
     'box-shadow:0 8px 24px rgba(0,0,0,.45);padding:4px;font:inherit;font-size:14px;outline:none}' +
     '.tsel-pop .o{padding:6px 10px 6px 26px;border-radius:6px;cursor:pointer;white-space:nowrap;position:relative;line-height:1.3}' +
@@ -128,9 +129,13 @@
     var natural = pop.scrollHeight;
     var down = below >= Math.min(natural, 240) || below >= above;
     var room = Math.max(120, (down ? below : above) - 4);
-    pop.style.maxHeight = Math.min(natural, room, 420) + 'px';
+    // Windows' scroll bars take up room: size the list to its items (plus 2px for rounding), and
+    // when it does need to scroll, make it wider by the scroll bar so nothing gets cut off.
+    pop.style.maxHeight = Math.min(natural + 2, room, 420) + 'px';
     pop.style.minWidth = r.width + 'px';
     pop.style.maxWidth = Math.max(r.width, vw - 16) + 'px';
+    var bar = pop.offsetWidth - pop.clientWidth - 2;   // 2 = the border
+    if (bar > 0) pop.style.width = Math.min(pop.offsetWidth + bar, vw - 16) + 'px';
     var w = pop.offsetWidth, h = pop.offsetHeight;
     var left = Math.min(Math.max(8, r.left), vw - w - 8);
     var top = down ? r.bottom + 2 : r.top - h - 2;
