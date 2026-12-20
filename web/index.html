@@ -926,7 +926,7 @@ $('#bReset').onclick=()=>discardSession();
 $$('#tmode button').forEach(b=>b.onclick=async()=>{if(b.dataset.m==T.mode)return;
   if(T.acc>0||running()){if(!await discardSession('Then switch to '+b.textContent+'.'))return}
   T.mode=b.dataset.m;T.done=false;saveT();renderTimer()});
-// Click the clock and type over it to set a countdown: "15" is 15 minutes, "12:30" is 12 min 30 s, "1:05:00" an hour
+// Click the clock and type over it to set a countdown from now: "15" is 15 minutes, "12:30" is 12 min 30 s, "1:05:00" an hour
 // and 5 minutes. From an unused stopwatch it switches to Countdown. Enter sets it, Esc leaves it as it was.
 function buildPresets(){}
 function parseClock(t){t=String(t).trim().replace(/[^\d:.]/g,'');if(!t)return null;const p=t.split(':').map(Number);if(p.some(isNaN))return null;
@@ -937,11 +937,12 @@ $('#clock').onclick=()=>{if(clockEditing)return;if(T.mode!='down'&&(T.acc>0||run
   const r=document.createRange();r.selectNodeContents(c);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)};
 function endClockEdit(apply){if(!clockEditing)return;const c=$('#clock'),m=apply?parseClock(c.textContent):null;
   clockEditing=false;c.contentEditable='false';c.classList.remove('editing');lastClock='';
-  if(m){if(T.mode!='down'){T.mode='down';T.done=false}setTarget(m)}else renderTimer()}
+  if(m){if(T.mode!='down'){T.mode='down';T.done=false}setTarget(m,true)}else renderTimer()}
 $('#clock').onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();endClockEdit(true)}else if(e.key=='Escape'){e.preventDefault();endClockEdit(false)}};
 $('#clock').onblur=()=>endClockEdit(true);
 addEventListener('pointerdown',e=>{if(clockEditing&&!e.target.closest('#clock'))endClockEdit(true)},true);
-function setTarget(m){const ms=Math.round(m*60000);if(T.done){resetTimer()}if(ms<=T.acc){toast('That’s less than the time already done');return}
+// fromNow (a time typed into the clock): the clock shows exactly that; time already done still counts when you log
+function setTarget(m,fromNow){let ms=Math.round(m*60000);if(T.done){resetTimer()}if(fromNow)ms+=elapsed();if(ms<=T.acc){toast('That’s less than the time already done');return}
   T.target=ms;if(running()){cancelChime();chimeNodes=chime((T.target-elapsed())/1000);chimeArmed=true}saveT();renderTimer()}
 addEventListener('keydown',e=>{
   if(e.code!='Space'||view!='practice'||e.ctrlKey||e.metaKey||e.altKey||clockEditing)return;

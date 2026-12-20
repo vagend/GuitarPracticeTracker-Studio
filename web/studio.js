@@ -7,6 +7,9 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.12', 'Dec 20, 2026', [
+    'Countdown: a time you type into the clock is what the clock shows, even when the timer already has time on it (that time still counts when you log).',
+  ]],
   ['0.9.11', 'Dec 20, 2026', [
     'Exercises page: the exercise names keep enough room to read, and Last practiced shows the session type (like Tempo Ladder) under the date instead of next to it.',
   ]],
