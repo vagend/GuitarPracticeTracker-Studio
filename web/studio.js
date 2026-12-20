@@ -7,6 +7,9 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.11', 'Dec 20, 2026', [
+    'Exercises page: the exercise names keep enough room to read, and Last practiced shows the session type (like Tempo Ladder) under the date instead of next to it.',
+  ]],
   ['0.9.10', 'Dec 19, 2026', [
     'Windows: drop-down lists open at their full size, without a cramped box and scroll bars.',
   ]],
