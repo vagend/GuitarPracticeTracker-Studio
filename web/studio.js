@@ -7,6 +7,9 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.13', 'Dec 21, 2026', [
+    'Exercises page: a small \u25B6 before each exercise\u2019s name opens it for practice (it replaces the Open button), so rows take less room.',
+  ]],
   ['0.9.12', 'Dec 20, 2026', [
     'Countdown: a time you type into the clock is what the clock shows, even when the timer already has time on it (that time still counts when you log).',
   ]],
