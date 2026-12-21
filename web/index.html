@@ -278,12 +278,12 @@ tr.click:hover td{background:var(--soft)}
 .day:first-child{border-top:0}
 .dayh{display:flex;gap:10px;align-items:baseline;margin-bottom:4px}
 .dayh b{font-size:15px}
-.ent{display:grid;grid-template-columns:minmax(0,1fr) 80px 64px 120px;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;align-items:center}
+.ent{display:grid;grid-template-columns:minmax(0,1fr) 150px 80px 64px 120px;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;align-items:center}
 .ent:hover{background:var(--soft)}
 .ent .nm{overflow:hidden;text-overflow:ellipsis}
 .ent .nm small{display:block;color:var(--mut)}
 .ent .n{text-align:right;font-variant-numeric:tabular-nums}
-@media(max-width:600px){.ent{grid-template-columns:minmax(0,1fr) 64px 50px}.ent .eff{grid-column:1/-1;font-size:13px}}
+.ent .tech{color:var(--fg)}@media(max-width:600px){.ent{grid-template-columns:minmax(0,1fr) 64px 50px}.ent .tech{display:none}.ent .eff{grid-column:1/-1;font-size:13px}}
 .pct{height:6px;border-radius:3px;background:var(--line);width:80px;display:inline-block;vertical-align:middle;margin-right:6px;overflow:hidden}
 .pct i{display:block;height:100%;background:var(--bar)}
 svg.chart{width:100%;height:auto;display:block;overflow:visible}
@@ -1003,7 +1003,7 @@ function renderPractice(){
   $('#todayList').innerHTML=te.length?te.map(entRow).join(''):'<p class="sub" style="margin:4px 0">Nothing logged yet today.</p>';
   bindEnt($('#todayList'));
 }
-function entRow(e){const x=exById(e.ex);return'<div class="ent" data-id="'+e.id+'"><div class="nm">'+esc(exName(x))+'<small>'+esc([e.part?'not finished':'',x&&!x.trainer&&x.technique,x&&x.sub,e.note].filter(Boolean).join(' · '))+'</small></div><div class="n">'+(e.bpm!=null?trim(e.bpm)+' <span class="sub">'+esc(metricOf(x))+'</span>':'<span class="sub">—</span>')+'</div><div class="n">'+trim(e.min)+' <span class="sub">min</span></div><div class="eff">'+effHtml(e.effort)+'</div></div>'}
+function entRow(e){const x=exById(e.ex);return'<div class="ent" data-id="'+e.id+'"><div class="nm">'+esc(x?x.name:'')+'<small>'+esc([e.part?'not finished':'',x&&x.sub,e.sec,e.note].filter(Boolean).join(' · '))+'</small></div><div class="tech">'+esc(x&&!x.trainer&&x.technique||'')+'</div><div class="n">'+(e.bpm!=null?trim(e.bpm)+' <span class="sub">'+esc(metricOf(x))+'</span>':'<span class="sub">—</span>')+'</div><div class="n">'+trim(e.min)+' <span class="sub">min</span></div><div class="eff">'+effHtml(e.effort)+'</div></div>'}
 function bindEnt(root){root.querySelectorAll('.ent').forEach(r=>r.onclick=()=>editEntry(r.dataset.id))}
 // Switching exercises with time on the clock asks what to do with that time, in a dialog you can't miss.
 async function chooseEx(id){
@@ -1020,7 +1020,7 @@ function savePart(){const el=elapsed(),ex=exById(T.ex);
   if(CURVE.on||CURVE.hold)curveEnd();else if(MET.on)metStop();if(running())pause();
   if(el>=5000&&ex&&!ex.trainer){let e=partEntry(ex.id);
     if(!e){e={id:uid(),date:dkey(),ex:ex.id,bpm:null,min:0,ms:0,effort:null,note:'',t:Date.now(),part:true};D.entries.push(e)}
-    e.ms=(e.ms||Math.round((+e.min||0)*60000))+el;e.min=Math.round(e.ms/6000)/10;e.t=Date.now();save();
+    e.ms=(e.ms||Math.round((+e.min||0)*60000))+el;e.min=Math.round(e.ms/6000)/10;e.t=Date.now();const sc=secOf(ex);if(sc)e.sec=sc;save();
     toast(trim(Math.round(el/6000)/10)+' min of '+exName(ex)+' saved for today')}
   $('#logForm').hidden=true;pendingEx=null;resetTimer()}
 $('#exSel').onchange=e=>{const id=+e.target.value;chooseEx(id);if(T.acc>0||running())e.target.value=T.ex};
@@ -1080,7 +1080,7 @@ function saveLog(){
   const min=num($('#lfMin').value);if(!(min>0)){toast('Enter the minutes');$('#lfMin').focus();return}
   const bpm=num($('#lfBpm').value);
   const lad=!!(LOGLAD&&$('#lfLad').checked);
-  const pe=partEntry(T.ex),done={bpm,min,effort:lfEffort,note:$('#lfNote').value.trim(),t:Date.now()};
+  const pe=partEntry(T.ex),done={bpm,min,effort:lfEffort,note:$('#lfNote').value.trim(),t:Date.now()},sc=secOf(exById(T.ex));if(sc)done.sec=sc;
   if(pe){Object.assign(pe,done);delete pe.part;delete pe.ms;if(lad)pe.ladder=true}   // the day's parts become this entry
   else D.entries.push(Object.assign({id:uid(),date:dkey(new Date(T.seg0||Date.now())),ex:T.ex},done,lad?{ladder:true}:{}));
   save();$('#logForm').hidden=true;LOGLAD=null;
@@ -1174,8 +1174,8 @@ function filteredEntries(){
 $('#addEntry').onclick=()=>editEntry(null,{ex:$('#fEx').value?+$('#fEx').value:T.ex});
 function csv(list){
   const q=v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const rows=[['Date','Exercise','Technique','Subdivision','Tempo/Score','Measure','Minutes','Effort','Note']];
-  list.slice().sort(cmpEntry).forEach(e=>{const x=exById(e.ex)||{};rows.push([e.date,x.id?exName(x):'',x.technique,x.sub,e.bpm,metricOf(x),e.min,(effById(e.effort)||{}).name,e.note])});
+  const rows=[['Date','Exercise','Technique','Subdivision','Section','Tempo/Score','Measure','Minutes','Effort','Note']];
+  list.slice().sort(cmpEntry).forEach(e=>{const x=exById(e.ex)||{};rows.push([e.date,x.id?x.name:'',x.technique,x.sub,e.sec,e.bpm,metricOf(x),e.min,(effById(e.effort)||{}).name,e.note])});
   download('guitar-practice-'+dkey()+'.csv',rows.map(r=>r.map(q).join(',')).join('\n'),'text/csv','csv')}
 // Saving a file: in Studio, its own Save dialog (the web view can't download); in a browser, a download.
 // then() runs once it's saved.
@@ -1732,6 +1732,8 @@ function tabSel(ex){const I=ex.tab.info,n=I.bars,s=ex.tabSel;if(!(s&&s.from>=0&&
 // how many beats a chunk loops
 function chunkBeats(ex){const s=tabSel(ex);if(!s.cs)return 0;const I=ex.tab.info;let t=0;
   for(let k=s.from;k<=s.to;k++){const num=(I.ts[k]||[4,4])[0];t+=(k==s.to?s.cs.e:num)-(k==s.from?s.cs.b:0)}return t}
+// the part of the tab you're practicing, saved with log entries (nothing when it's the whole tab)
+function secOf(ex){if(!tabOn(ex))return'';const s=tabSel(ex);return s.cs||s.from>0||s.to<ex.tab.info.bars-1?tabSelText(ex):''}
 function tabLen(ex){const s=tabSel(ex);return s.to-s.from+1}
 function tabSelText(ex){const s=tabSel(ex);
   if(s.cs)return s.from==s.to?'Bar '+(s.from+1)+(s.cs.e-s.cs.b>1?' beats '+(s.cs.b+1)+'–'+s.cs.e:' beat '+(s.cs.b+1))+' (chunk)'

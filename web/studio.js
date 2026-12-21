@@ -7,6 +7,9 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.14', 'Dec 21, 2026', [
+    'Log: each entry shows the exercise name on its own with the technique in its own column, like the Exercises page, plus the part of the tab you practiced (for example Bar 15 beats 3\u20134) when it wasn\u2019t the whole tab. Saved from now on, so older entries don\u2019t have it.',
+  ]],
   ['0.9.13', 'Dec 21, 2026', [
     'Exercises page: a small \u25B6 before each exercise\u2019s name opens it for practice (it replaces the Open button), so rows take less room.',
   ]],
