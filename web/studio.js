@@ -11,7 +11,8 @@ window.STUDIO_CHANGES = [
     'Times a day: an exercise can be practiced more than once a day, for its time goal each time. Set it next to the time goal in Edit exercise.',
     'Still to practice today lists every time (“1 of 2”, “2 of 2”). First times come in your practice order, then second times; drag any row to make your own order, and it’s remembered.',
     'Still to practice today scrolls when it’s long, so it doesn’t fill the screen.',
-    'On the countdown, picking a scheduled exercise from the exercise menu sets the clock to what’s left of its time goal, as clicking it in Still to practice today does.'
+    'On the countdown, picking a scheduled exercise from the exercise menu sets the clock to what’s left of its time goal, as clicking it in Still to practice today does.',
+    'When an exercise’s time goal is reached while the timer runs (a longer countdown, or the stopwatch), the timer stops there with the chime and the log form, as when a countdown ends.'
   ]],
   ['0.9.14', 'Dec 21, 2026', [
     'Log: each entry shows the exercise name on its own with the technique in its own column, like the Exercises page, plus the part of the tab you practiced (for example Bar 15 beats 3\u20134) when it wasn\u2019t the whole tab. Saved from now on, so older entries don\u2019t have it.',

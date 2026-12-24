@@ -894,9 +894,20 @@ function tick(){
     if(!chimeArmed)chimeNodes=chime(0);chimeArmed=false;
     releaseWake();notifyDone();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
     openLog();
-  }
+  }else if(running())goalCheck();
   renderTimer();
 }
+// The exercise's time goal for today (this time of the day) is reached while the timer runs, before a longer countdown
+// ends or on the stopwatch: the timer stops there with the chime and the log form, as when a countdown runs out.
+// Once per goal: if you close the form and carry on, it doesn't stop again for the same time.
+function goalCheck(){const e=exById(T.ex),g=+(e&&e.timeGoal)||0;if(!g||!dueToday(e)||e.trainer)return;
+  const m0=minToday(e.id),n=timesOf(e);if(m0>=n*g-1e-9)return;const B=(Math.floor(m0/g+1e-9)+1)*g;
+  if(m0+elapsed()/60000<B-1e-9)return;const key=dkey()+':'+e.id+':'+B;if(T.goalHit==key)return;T.goalHit=key;
+  T.acc=elapsed();T.start=null;if(T.mode=='down'){T.target=T.acc;T.done=true}saveT();if(MET.on){if(CURVE.on)curveEnd();metStop()}
+  cancelChime();chimeNodes=chime(0);chimeArmed=false;releaseWake();
+  if(D.settings.notify&&document.hidden&&'Notification' in window&&Notification.permission=='granted'){try{new Notification('Time goal reached',{body:exName(e)+' — '+trim(g)+' min'+(n>1?' ('+Math.round(B/g)+' of '+n+')':''),icon:'icons/icon-192.png'})}catch(x){}}
+  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}
+  toast(exName(e)+': '+trim(g)+' min done'+(n>1?' ('+Math.round(B/g)+' of '+n+')':''));openLog()}
 setInterval(tick,250);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(running())wake();tick()}});
 let lastClock='';
