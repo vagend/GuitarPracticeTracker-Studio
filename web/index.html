@@ -1011,7 +1011,9 @@ function bindEnt(root){root.querySelectorAll('.ent').forEach(r=>r.onclick=()=>ed
 async function chooseEx(id){
   if(id==T.ex)return;
   if(T.acc>0||running())savePart();   // the time so far is kept for today; come back to finish it
-  T.ex=id;saveT();onExChanged();syncExSel()}
+  T.ex=id;saveT();onExChanged();syncExSel();
+  // on the countdown, a scheduled exercise starts with what's left of its time goal (this time of the day)
+  if(T.mode=='down'){const x=exById(id);if(x&&+x.timeGoal&&leftNow(x,+x.timeGoal)>0)countdownToGoal(x)}}
 // ---- practice in parts ----
 // Time you practice on an exercise and leave unfinished (switching to another one) is saved straight away in
 // today's log, as one unfinished entry for that exercise (part:true). Coming back adds to it, so what's left of a
