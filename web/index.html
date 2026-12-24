@@ -191,7 +191,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .due .tech{font-weight:500;font-size:.8em;padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:var(--soft);white-space:nowrap}
 .dueh,.duesz{display:none}
 @supports(grid-template-columns:subgrid){
-  #dueList{display:grid;grid-template-columns:auto auto auto auto 1fr auto auto;column-gap:14px}
+  #dueList{display:grid;grid-template-columns:auto auto auto auto 1fr auto auto;column-gap:14px;max-height:min(55vh,560px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  #dueList .dueh{position:sticky;top:0;z-index:2;background:var(--card)}
   #dueList>.sub{grid-column:1/-1}
   #dueList .due{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center}
   #dueList .due>*,.dueh>*{grid-row:1}
@@ -687,7 +688,8 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
       <label class="f" title="How many bars one time through the exercise takes. The tempo ladder plays it this many bars at each tempo, once per repeat.">Length (bars)<input id="dxLen" type="number" min="1" max="64" step="1" placeholder="1"></label>
       <label class="f">Ladder repeats per tempo<input id="dxReps" type="number" min="1" max="64" step="1" placeholder="4"></label>
       <label class="f" title="What the goal and your logged numbers are counted in: BPM for most exercises, or something else (score, reps) for ones that aren’t about tempo">Goal unit<input id="dxMetric" type="text" placeholder="BPM"></label>
-      <label class="f">Time goal (minutes a day)<input id="dxTime" type="number" min="0" max="600" step="1" placeholder="none"></label>
+      <label class="f">Time goal (minutes each time)<input id="dxTime" type="number" min="0" max="600" step="1" placeholder="none"></label>
+      <label class="f" title="How many separate times a day to practice it, each for the time goal">Times a day<select id="dxTimes"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
       <div class="f w">Practice on<div class="chips" id="dxDays"></div></div>
       <label class="f w">Notes<textarea id="dxNotes" rows="2"></textarea></label>
       <div class="f w">Tab
@@ -1190,7 +1192,8 @@ $('#csvBtn').onclick=()=>csv(filteredEntries());
 // goal in minutes a day (ex.timeGoal). Practice › Today lists what's scheduled today, with the time so far.
 const DAYN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DAYORD=[1,2,3,4,5,6,0];
 function schedDays(e){const d=(e&&e.days)||[];return !d.length?'':d.length==7?'Every day':DAYORD.filter(i=>d.includes(i)).map(i=>DAYN[i]).join(' ')}
-function schedText(e){const t=schedDays(e);return t+(e&&e.timeGoal?(t?' · ':'')+trim(e.timeGoal)+' min':'')}
+function timesOf(e){return Math.max(1,Math.min(4,Math.round(+(e&&e.times)||1)))}
+function schedText(e){const t=schedDays(e),n=timesOf(e);return t+(e&&e.timeGoal?(t?' · ':'')+(n>1?n+' × ':'')+trim(e.timeGoal)+' min':n>1?(t?' · ':'')+n+' times':'')}
 // in All exercises: the schedules the exercise has in your routines (grayed, with the routine's name)
 function rtSchedText(e){return'';
   return routines().map(r=>{const x=r.ex.find(x=>x.id==e.id),t=x&&schedText(x);return t?'<div class="sub" title="Its schedule in the routine “'+esc(r.name)+'” (pick the routine above to practice with it)">'+esc(t)+' in '+esc(r.name)+'</div>':''}).join('')}
@@ -1216,8 +1219,21 @@ function dayOrderMerge(){const o=(D.settings.dayOrder||[]).filter(id=>exById(id)
   D.settings.dayOrder=o;save()}
 function dayOrdered(list){const o=dayOrderList();return list.map((e,i)=>[e,i]).sort((a,b)=>{const x=o.indexOf(a[0].id),y=o.indexOf(b[0].id);return(x<0?1e6+a[1]:x)-(y<0?1e6+b[1]:y)}).map(x=>x[0])}
 // the dragged ones take the places the same exercises had, in their new order
-function setDayOrder(ids){const o=dayOrderList(),pos=ids.map(id=>o.indexOf(id)).filter(i=>i>=0).sort((a,b)=>a-b);
-  const n=o.slice();pos.forEach((p,k)=>n[p]=ids[k]);D.settings.dayOrder=n;save()}
+function setDayOrder(ids,keepSlots){const o=dayOrderList(),pos=ids.map(id=>o.indexOf(id)).filter(i=>i>=0).sort((a,b)=>a-b);
+  const n=o.slice();pos.forEach((p,k)=>n[p]=ids[k]);D.settings.dayOrder=n;
+  // reordered on the Exercises page: each "time" row swaps places with the same time of the others, so your own mix stays
+  const so=D.settings.slotOrder;if(!keepSlots&&so&&so.length){const kOf=x=>x.split(':')[1],idOf=x=>+x.split(':')[0];
+    [...new Set(so.map(kOf))].forEach(k=>{const at=so.map((x,i)=>kOf(x)==k?i:-1).filter(i=>i>=0),ids=at.map(i=>idOf(so[i])).sort((x,y)=>n.indexOf(x)-n.indexOf(y));at.forEach((i,j)=>so[i]=ids[j]+':'+k)})}
+  save()}
+// Exercises practiced more than once a day have a row for each time ("id:k"). By default the first times come in the
+// practice order, then the second times, and so on; dragging a row in Still to practice today keeps your own order.
+function daySlots(list){const ex=dayOrdered(list),def=[],mx=Math.max(1,...ex.map(timesOf));
+  for(let k=1;k<=mx;k++)ex.forEach(e=>{if(timesOf(e)>=k)def.push({e,k,key:e.id+':'+k})});
+  const saved=D.settings.slotOrder;if(!saved||!saved.length)return def;
+  const by=Object.fromEntries(def.map(x=>[x.key,x])),out=saved.filter(k=>by[k]).map(k=>by[k]);
+  def.forEach((x,i)=>{if(out.includes(x))return;let at=0;for(let j=i-1;j>=0;j--){const q=out.indexOf(def[j]);if(q>=0){at=q+1;break}}out.splice(at,0,x)});
+  return out}
+function timesDone(e){const g=+e.timeGoal||0,m=minSoFar(e.id);return g?Math.floor(m/g+1e-9):D.entries.filter(x=>x.ex==e.id&&x.date==dkey()).length}
 let DUEDRAG=null;
 // Drag by the ⠿ handle: the row moves as you drag (highlighted, the others dimmed); done(ids in the new order) on release.
 function listDrag(e,sel,done){if(e.button>0)return;e.preventDefault();e.stopPropagation();const row=e.target.closest(sel),box=row.parentNode,wrap=box.closest('table')||box;
@@ -1227,24 +1243,31 @@ function listDrag(e,sel,done){if(e.button>0)return;e.preventDefault();e.stopProp
       if(before!==row.nextElementSibling&&!(before==null&&row==box.lastElementChild)){box.insertBefore(row,before);DUEDRAG.moved=true}},
     up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
       row.classList.remove('drag');wrap.classList.remove('dragbox');document.body.classList.remove('dragging');
-      if(DUEDRAG.moved)done([...box.querySelectorAll(sel)].map(r=>+r.dataset.id),+row.dataset.id);setTimeout(()=>{DUEDRAG=null},0)};
+      if(DUEDRAG.moved)done([...box.querySelectorAll(sel)].map(r=>r.dataset.slot||+r.dataset.id),row.dataset.slot||+row.dataset.id);setTimeout(()=>{DUEDRAG=null},0)};
   addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
 function flashRow(sel){const r=document.querySelector(sel);if(r){r.classList.remove('dropped');void r.offsetWidth;r.classList.add('dropped')}}
-function dueDrag(e){listDrag(e,'.due',(ids,id)=>{setDayOrder(ids);flashRow('#dueList .due[data-id="'+id+'"]')})}
+function dueDrag(e){listDrag(e,'.due',(keys,key)=>{const all=daySlots(D.exercises.filter(dueToday)).map(x=>x.key),shown=new Set(keys);
+  let i=0;const order=all.map(k=>shown.has(k)?keys[i++]:k);D.settings.slotOrder=order;
+  setDayOrder(order.filter(k=>k.endsWith(':1')).map(k=>+k.split(':')[0]),true);flashRow('#dueList .due[data-slot="'+key+'"]')})}
 // Only what's still to do shows (above the Exercise card); finished ones are in the day's log below.
 // Columns: name, schedule (room for six days), technique; drag the headings to change their order (D.settings.dueCols).
 const DUECOLS={nm:'Exercise',sch:'Schedule',tech:'Technique'};
 function dueCols(){const c=(D.settings.dueCols||[]).filter(k=>DUECOLS[k]);for(const k in DUECOLS)if(!c.includes(k))c.push(k);return c}
 function placeDueCols(el,cols){cols.forEach((k,i)=>el.querySelectorAll('[data-col="'+k+'"]').forEach(x=>x.style.gridColumn=String(i+2)))}
 function renderDue(){const el=$('#dueList');if(!el)return;
-  const due=dayOrdered(D.exercises.filter(e=>{if(!dueToday(e))return false;const m=minSoFar(e.id),g=+e.timeGoal||0;return(g?m<g:m<=0)||(e.id==T.ex&&elapsed()>0)}));
-  $('#dueCard').hidden=!due.length;if(!due.length){el.innerHTML='';return}
+  const tm=typeof elapsed=='function'?elapsed():0;
+  // the time being worked on now: the first one not yet logged
+  const working=e=>{const g=+e.timeGoal||0,n=timesOf(e);return Math.min(n,(g?Math.floor(minToday(e.id)/g+1e-9):D.entries.filter(x=>x.ex==e.id&&x.date==dkey()).length)+1)};
+  const slots=daySlots(D.exercises.filter(dueToday)).filter(({e,k})=>{const g=+e.timeGoal||0;
+    return (g?minSoFar(e.id)<k*g-1e-9:timesDone(e)<k)||(e.id==T.ex&&tm>0&&k==working(e))});
+  $('#dueCard').hidden=!slots.length;if(!slots.length){el.innerHTML='';return}
   const cols=dueCols(),hg='<span class="grip">\u283F</span>';
-  el.innerHTML='<div class="sub" style="margin-bottom:6px">Still to practice today</div><span class="sch duesz" data-col="sch">Mon Tue Wed Thu Fri Sat</span>'+
-    '<div class="dueh">'+cols.map(k=>'<span data-col="'+k+'" title="Drag to move this column">'+hg+DUECOLS[k]+'</span>').join('')+'</div>'+due.map(e=>{const m=minSoFar(e.id),g=+e.timeGoal||0,ok=g?m>=g:m>0;
-    return'<button type="button" class="due'+(ok?' done':'')+(e.id==T.ex?' cur':'')+'" data-id="'+e.id+'">'+(due.length>1?'<span class="grip" title="Drag to change the order you practice in">\u283F</span>':'<span></span>')+
-      '<span class="nm" data-col="nm">'+esc(e.name)+'</span><span class="sch" data-col="sch">'+esc(schedDays(e))+'</span><span data-col="tech">'+(e.technique?'<span class="tech">'+esc(e.technique)+'</span>':'')+'</span><span style="grid-column:5"></span>'+
-      (g?'<span class="pct" style="grid-column:6"><i style="width:'+Math.min(100,100*m/g)+'%"></i></span><span class="sub" style="grid-column:7">'+trim(Math.round(m*10)/10)+' / '+trim(g)+' min</span>':'<span style="grid-column:6"></span><span class="sub" style="grid-column:7">'+(m?trim(Math.round(m*10)/10)+' min':'not yet')+'</span>')+'</button>'}).join('');
+  el.innerHTML='<div class="sub" style="margin-bottom:6px">Still to practice today</div><span class="sch duesz" data-col="sch">Mon Tue Wed Thu Fri Sat · 4 of 4</span>'+
+    '<div class="dueh">'+cols.map(k=>'<span data-col="'+k+'" title="Drag to move this column">'+hg+DUECOLS[k]+'</span>').join('')+'</div>'+slots.map(({e,k,key})=>{const n=timesOf(e),g=+e.timeGoal||0,
+      m=g?Math.max(0,Math.min(g,minSoFar(e.id)-(k-1)*g)):0,ok=g?m>=g-1e-9:timesDone(e)>=k,cur=e.id==T.ex&&k==working(e);
+    return'<button type="button" class="due'+(ok?' done':'')+(cur?' cur':'')+'" data-id="'+e.id+'" data-slot="'+key+'">'+(slots.length>1?'<span class="grip" title="Drag to change the order you practice in">\u283F</span>':'<span></span>')+
+      '<span class="nm" data-col="nm">'+esc(e.name)+'</span><span class="sch" data-col="sch">'+esc(schedDays(e)+(n>1?' · '+k+' of '+n:''))+'</span><span data-col="tech">'+(e.technique?'<span class="tech">'+esc(e.technique)+'</span>':'')+'</span><span style="grid-column:5"></span>'+
+      (g?'<span class="pct" style="grid-column:6"><i style="width:'+Math.min(100,100*m/g)+'%"></i></span><span class="sub" style="grid-column:7">'+trim(Math.round(m*10)/10)+' / '+trim(g)+' min</span>':'<span style="grid-column:6"></span><span class="sub" style="grid-column:7">'+(ok?'done':'not yet')+'</span>')+'</button>'}).join('');
   placeDueCols(el,cols);
   el.querySelectorAll('.due .grip').forEach(g=>g.onpointerdown=dueDrag);
   el.querySelectorAll('.dueh>span').forEach(h=>h.onpointerdown=dueColDrag);
@@ -1263,8 +1286,10 @@ function dueColDrag(e){if(e.button>0)return;e.preventDefault();const h=e.current
   addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
 // A scheduled exercise you click: the timer is reset to a countdown of what's left of its time goal today.
 // Practice still on the timer is offered for logging or discarding first, so it's never lost silently.
-async function countdownToGoal(e){const g=+(e&&e.timeGoal)||0;if(!g)return;let left=g-minToday(e.id);if(left<=0)return;
-  if(T.acc>0||running()){savePart();left=g-minToday(e.id);if(left<=0){renderTimer();return}}
+// what's left of the time being worked on (the 2nd of 2 times starts again at the full goal)
+function leftNow(e,g){const m=minToday(e.id),n=timesOf(e);if(m>=n*g-1e-9)return 0;return Math.min(g,(Math.floor(m/g+1e-9)+1)*g-m)}
+async function countdownToGoal(e){const g=+(e&&e.timeGoal)||0;if(!g)return;let left=leftNow(e,g);if(left<=0)return;
+  if(T.acc>0||running()){savePart();left=leftNow(e,g);if(left<=0){renderTimer();return}}
   T.mode='down';T.done=false;setTarget(left)}
 function renderDays(days){$('#dxDays').innerHTML=DAYORD.map(i=>'<button type="button" class="chip'+(days.includes(i)?' on':'')+'" data-d="'+i+'">'+DAYN[i]+'</button>').join('')+
   '<button type="button" class="chip" data-d="all" style="margin-left:8px">'+(days.length==7?'Clear':'Every day')+'</button>';
@@ -1394,7 +1419,8 @@ function editMany(exs){if(exs.length<2)return;
    '<div class="fgrid">'+
    '<div class="f w">Practice on<div class="chips" id="emDays">'+DAYORD.map(i=>'<button type="button" class="chip'+(sd&&sd.v.includes(i)?' on':'')+'" data-d="'+i+'">'+DAYN[i]+'</button>').join('')+
      '<button type="button" class="chip" id="emNoDays" title="Take them off the schedule">No days</button></div><small class="sub" id="emDaysNote">'+(sd?'':'Mixed: '+esc(exs.map(e=>schedDays(e)||'no days').filter((v,i,a)=>a.indexOf(v)==i).join(' / '))+'. Click a day to set the same days on all of them.')+'</small></div>'+
-   nf('emTime','Time goal (minutes a day)',e=>e.timeGoal??null,'none')+
+   nf('emTime','Time goal (minutes each time)',e=>e.timeGoal??null,'none')+
+   sel('emTimes','Times a day',[['1','1'],['2','2'],['3','3'],['4','4']],e=>String(timesOf(e)))+
    sel('emTech','Technique',[['','— None —'],...techs.map(t=>[t,t])],e=>e.technique||'')+
    sel('emBeats','Beats per bar',Array.from({length:12},(_,i)=>[String(i+1),String(i+1)]),e=>String(e.beats||4))+
    nf('emGoal','Goal tempo',e=>e.goal??null,'none')+
@@ -1421,6 +1447,7 @@ function editMany(exs){if(exs.length<2)return;
     n('emTime','timeGoal',600);n('emGoal','goal');n('emMax','curveMax');n('emLen','lenBars',64);n('emReps','curveBars',64);
     if(touched.has('emTech')&&val('emTech')!='__keep')ch.technique=val('emTech');
     if(touched.has('emBeats')&&val('emBeats')!='__keep')ch.beats=+val('emBeats')||4;
+    if(touched.has('emTimes')&&val('emTimes')!='__keep'){const t=+val('emTimes')||1;ch.times=t>1?t:null}
     if(touched.has('emMet')&&val('emMet')!='__keep')ch.metronome=val('emMet')=='1';
     if(touched.has('emArch')&&val('emArch')!='__keep')ch.archived=val('emArch')=='1';
     if(!Object.keys(ch).length)return;
@@ -1493,7 +1520,7 @@ let editingEx=null;
 function editEx(id){
   const e=id!=null?exById(id):{name:'',technique:'',sub:'',goal:null,metric:'BPM',trainer:false,archived:false,notes:''};
   editingEx=id;$('#dxTitle').textContent=id!=null?'Edit exercise':'New exercise';
-  $('#dxTime').value=e.timeGoal??'';renderDays(e.days||[]);
+  $('#dxTime').value=e.timeGoal??'';$('#dxTimes').value=String(timesOf(e));renderDays(e.days||[]);
   $('#dxName').value=e.name;{const sb=subFromText(e.sub)||MC().sub;$('#dxDiv').value=String(UNTRIP[sb]||sb);$('#dxTrip').checked=!!UNTRIP[sb];$('#dxTrip').disabled=$('#dxDiv').value=='1';$('#dxBeats').innerHTML=Array.from({length:12},(_,i)=>'<option>'+(i+1)+'</option>').join('');$('#dxBeats').value=String(e.beats||(e.id==T.ex?MC().beats:4))}
   $('#dxDiv').onchange=()=>{$('#dxTrip').disabled=$('#dxDiv').value=='1';if($('#dxTrip').disabled)$('#dxTrip').checked=false};$('#dxGoal').value=e.goal??'';$('#dxMax').value=e.curveMax??'';$('#dxLen').value=e.lenBars??'';$('#dxReps').value=e.curveBars??'';$('#dxMetric').value=e.metric||'BPM';
   const techs=[...new Set([...D.techniques,e.technique].filter(Boolean))];
@@ -1514,6 +1541,7 @@ $('#dlgEx').addEventListener('close',async()=>{
   const v={name:$('#dxName').value.trim(),technique:$('#dxTech').value,sub:SUBTXT[(b=>$('#dxTrip').checked&&TRIP[b]?TRIP[b]:b)(+$('#dxDiv').value)],beats:+$('#dxBeats').value||4,goal:num($('#dxGoal').value),curveMax:num($('#dxMax').value),lenBars:(v=>v>0?Math.min(64,Math.round(v)):null)(num($('#dxLen').value)),curveBars:(v=>v>0?Math.min(64,Math.round(v)):null)(num($('#dxReps').value)),metric:$('#dxMetric').value.trim()||'BPM',notes:$('#dxNotes').value.trim(),archived:$('#dxArch').checked,metronome:$('#dxMet').checked};
   if(!v.name){toast('The exercise needs a name');return}
   v.timeGoal=(n=>n>0?Math.min(600,Math.round(n)):null)(num($('#dxTime').value));
+  {const t=+$('#dxTimes').value||1;if(t>1)v.times=t;else delete v.times}
   v.days=$$('#dxDays .chip.on').map(x=>+x.dataset.d).filter(x=>x>=0&&x<=6).sort();
   {const old=base?base.tab||null:editingEx!=null?exById(editingEx).tab||null:null;v.tab=dxTab;
    if(dxTab!==old){v.tabSel=null;v.tabTrack=null;v.useTab=!!dxTab;if(CURVE.on||CURVE.hold)curveCancel()}}
