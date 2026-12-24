@@ -104,7 +104,7 @@ jobs:
           name: studio-windows
           path: dist/${{ env.FILES }}-setup.exe
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
   mac:
     if: github.ref != 'refs/heads/test' || github.event_name == 'workflow_dispatch'   # see the top
@@ -163,7 +163,7 @@ jobs:
             dist/${{ env.FILES }}-mac.zip
             dist/${{ env.FILES }}-mac.dmg
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
   release:
     needs: [windows, mac]
