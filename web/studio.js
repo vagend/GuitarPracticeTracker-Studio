@@ -8,7 +8,7 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.16', 'Dec 26, 2026', [
-    'The list of what’s left to practice today shows the minutes left at the top (“30 min left”), counting down as you play.',
+    'The list of what’s scheduled today no longer has a heading line, so it takes less room.',
     'Today’s goal at the top of the Practice page is the day’s scheduled time when that’s more than your daily goal in Settings.'
   ]],
   ['0.9.15', 'Dec 24, 2026', [
