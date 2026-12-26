@@ -972,7 +972,7 @@ let pendingEx=null,lfEffort=null;
 function syncExSel(){$('#exSel').innerHTML=exOptions(T.ex,{noTrainer:true,noSub:true});}
 let lastExEvt;
 function renderPractice(){
-  const tt=dayTotals(),today=tt[dkey()]||0,goal=+D.settings.goal||0,st=streaks();
+  const tt=dayTotals(),today=tt[dkey()]||0,goal=Math.round(Math.max(+D.settings.goal||0,schedMin().tot)),st=streaks();   // a heavier scheduled day raises today's goal
   let wk=0;for(const k in tt)if(k>=weekStart())wk+=tt[k];
   const total=D.entries.reduce((s,e)=>s+(+e.min||0),0);
   $('#todayTiles').innerHTML=
@@ -1205,6 +1205,8 @@ $('#csvBtn').onclick=()=>csv(filteredEntries());
 // goal in minutes a day (ex.timeGoal). Practice › Today lists what's scheduled today, with the time so far.
 const DAYN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DAYORD=[1,2,3,4,5,6,0];
 function schedDays(e){const d=(e&&e.days)||[];return !d.length?'':d.length==7?'Every day':DAYORD.filter(i=>d.includes(i)).map(i=>DAYN[i]).join(' ')}
+// today's scheduled minutes (each exercise's time goal × times a day) and what's still to play of them
+function schedMin(){let tot=0,done=0;D.exercises.forEach(e=>{const g=+e.timeGoal||0;if(!g||e.archived||!dueToday(e))return;const all=g*timesOf(e);tot+=all;done+=Math.min(all,minSoFar(e.id))});return{tot,left:Math.max(0,tot-done)}}
 function timesOf(e){return Math.max(1,Math.min(4,Math.round(+(e&&e.times)||1)))}
 function schedText(e){const t=schedDays(e),n=timesOf(e);return t+(e&&e.timeGoal?(t?' · ':'')+(n>1?n+' × ':'')+trim(e.timeGoal)+' min':n>1?(t?' · ':'')+n+' times':'')}
 // in All exercises: the schedules the exercise has in your routines (grayed, with the routine's name)
@@ -1275,7 +1277,8 @@ function renderDue(){const el=$('#dueList');if(!el)return;
     return (g?minSoFar(e.id)<k*g-1e-9:timesDone(e)<k)||(e.id==T.ex&&tm>0&&k==working(e))});
   $('#dueCard').hidden=!slots.length;if(!slots.length){el.innerHTML='';return}
   const cols=dueCols(),hg='<span class="grip">\u283F</span>';
-  el.innerHTML='<div class="sub" style="margin-bottom:6px">Still to practice today</div><span class="sch duesz" data-col="sch">Mon Tue Wed Thu Fri Sat · 4 of 4</span>'+
+  const left=schedMin().left;
+  el.innerHTML='<div class="sub" style="margin-bottom:6px" title="Time still to practice today, from the exercises scheduled for today">'+(left>0?trim(Math.ceil(left))+' min left':'')+'</div><span class="sch duesz" data-col="sch">Mon Tue Wed Thu Fri Sat · 4 of 4</span>'+
     '<div class="dueh">'+cols.map(k=>'<span data-col="'+k+'" title="Drag to move this column">'+hg+DUECOLS[k]+'</span>').join('')+'</div>'+slots.map(({e,k,key})=>{const n=timesOf(e),g=+e.timeGoal||0,
       m=g?Math.max(0,Math.min(g,minSoFar(e.id)-(k-1)*g)):0,ok=g?m>=g-1e-9:timesDone(e)>=k,cur=e.id==T.ex&&k==working(e);
     return'<button type="button" class="due'+(ok?' done':'')+(cur?' cur':'')+'" data-id="'+e.id+'" data-slot="'+key+'">'+(slots.length>1?'<span class="grip" title="Drag to change the order you practice in">\u283F</span>':'<span></span>')+

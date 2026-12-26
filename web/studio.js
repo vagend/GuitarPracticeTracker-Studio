@@ -7,6 +7,10 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.16', 'Dec 26, 2026', [
+    'The list of what’s left to practice today shows the minutes left at the top (“30 min left”), counting down as you play.',
+    'Today’s goal at the top of the Practice page is the day’s scheduled time when that’s more than your daily goal in Settings.'
+  ]],
   ['0.9.15', 'Dec 24, 2026', [
     'Times a day: an exercise can be practiced more than once a day, for its time goal each time. Set it next to the time goal in Edit exercise.',
     'Still to practice today lists every time (“1 of 2”, “2 of 2”). First times come in your practice order, then second times; drag any row to make your own order, and it’s remembered.',
