@@ -7,6 +7,9 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.17', 'Dec 27, 2026', [
+    'Load practice: tick exercises on the Exercises page and click Load practice to add them to today’s practice. Their schedules don’t change; ✕ takes one off.'
+  ]],
   ['0.9.16', 'Dec 26, 2026', [
     'The list of what’s scheduled today no longer has a heading line, so it takes less room.',
     'Today’s goal at the top of the Practice page is the day’s scheduled time when that’s more than your daily goal in Settings.'

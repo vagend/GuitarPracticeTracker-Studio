@@ -194,6 +194,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   #dueList{display:grid;grid-template-columns:auto auto auto auto 1fr auto auto;column-gap:14px;max-height:min(55vh,560px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
   #dueList .dueh{position:sticky;top:0;z-index:2;background:var(--card)}
   #dueList>.sub{grid-column:1/-1}
+  #dueList .unload{margin-left:10px;padding:0 3px;color:var(--mut);cursor:pointer}#dueList .unload:hover{color:var(--fg)}
   #dueList .due{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center}
   #dueList .due>*,.dueh>*{grid-row:1}
   #dueList .due .tech{justify-self:start}#dueList .due .nm{flex:none}
@@ -544,7 +545,7 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
       <select id="rtSel" aria-label="Routine" title="Show all your exercises, or a routine"></select>
       <button id="rtForget" class="linkish" title="Take this routine off the list (its file stays where you saved it)" hidden>✕</button>
       <span class="sp"></span>
-      <span class="sub" id="exSelN"></span><button id="rtAdd" hidden title="Add the selected exercises to your exercises">Add to my exercises</button><button id="exEditMany" hidden title="Change things the ticked exercises have in common, such as their days and time goal">Edit…</button><button id="rtSave" hidden>Save as routine…</button><button id="exShare" title="Share the ticked exercises, or the routine you have open, as a file anyone can load">Share…</button>
+      <span class="sub" id="exSelN"></span><button id="rtAdd" hidden title="Add the selected exercises to your exercises">Add to my exercises</button><button id="exEditMany" hidden title="Change things the ticked exercises have in common, such as their days and time goal">Edit…</button><button id="exLoadPrac" hidden title="Add the ticked exercises to today’s practice. Their schedules don’t change.">Load practice</button><button id="rtSave" hidden>Save as routine…</button><button id="exShare" title="Share the ticked exercises, or the routine you have open, as a file anyone can load">Share…</button>
       <label class="sub row" style="gap:6px"><input type="checkbox" id="showArch"> Show archived</label>
       <button id="exLoad" title="Load exercises or a routine someone shared with you (a file made with Share… or Save as routine…)">Load shared…</button><button id="addEx" class="primary">+ Add exercise</button>
     </div>
@@ -1215,7 +1216,9 @@ function rtSchedText(e){return'';
 // The Fretboard Trainer can be turned off (Settings › Practice): its tab and schedule go, its past log stays
 function trainerShown(){return !D.settings.hideTrainer}
 function applyTrainerShown(){const b=$('#tabs [data-v="trainer"]');if(b)b.hidden=!trainerShown()}
-function dueToday(e){return !!e&&exShown(e)&&!(e.trainer&&!trainerShown())&&(e.days||[]).includes(new Date().getDay())}
+function schedToday(e){return !!e&&(e.days||[]).includes(new Date().getDay())}
+function loadedIds(){const L=D.settings.loaded;return L&&L.date==dkey()?(L.ids||[]).slice():[]}
+function dueToday(e){return !!e&&exShown(e)&&!(e.trainer&&!trainerShown())&&(schedToday(e)||loadedIds().includes(e.id))}
 // The Fretboard Trainer's schedule is set in its own settings (trainer page › ⚙ Settings › Schedule)
 window.gpTrainerSchedule={get(){const t=trainerEx()||{};return{days:(t.days||[]).slice(),goal:t.timeGoal||null}},
   set(days,goal){const t=trainerEx();if(!t)return;t.days=days.filter(x=>x>=0&&x<=6).sort();t.timeGoal=goal;save();render()}};
@@ -1279,14 +1282,15 @@ function renderDue(){const el=$('#dueList');if(!el)return;
   const cols=dueCols(),hg='<span class="grip">\u283F</span>';
   el.innerHTML='<span class="sch duesz" data-col="sch">Mon Tue Wed Thu Fri Sat · 4 of 4</span>'+
     '<div class="dueh">'+cols.map(k=>'<span data-col="'+k+'" title="Drag to move this column">'+hg+DUECOLS[k]+'</span>').join('')+'</div>'+slots.map(({e,k,key})=>{const n=timesOf(e),g=+e.timeGoal||0,
-      m=g?Math.max(0,Math.min(g,minSoFar(e.id)-(k-1)*g)):0,ok=g?m>=g-1e-9:timesDone(e)>=k,cur=e.id==T.ex&&k==working(e);
+      un=schedToday(e)?'':'<span class="unload" data-un="'+e.id+'" title="Take it off today’s practice">\u2715</span>',m=g?Math.max(0,Math.min(g,minSoFar(e.id)-(k-1)*g)):0,ok=g?m>=g-1e-9:timesDone(e)>=k,cur=e.id==T.ex&&k==working(e);
     return'<button type="button" class="due'+(ok?' done':'')+(cur?' cur':'')+'" data-id="'+e.id+'" data-slot="'+key+'">'+(slots.length>1?'<span class="grip" title="Drag to change the order you practice in">\u283F</span>':'<span></span>')+
-      '<span class="nm" data-col="nm">'+esc(e.name)+'</span><span class="sch" data-col="sch">'+esc(schedDays(e)+(n>1?' · '+k+' of '+n:''))+'</span><span data-col="tech">'+(e.technique?'<span class="tech">'+esc(e.technique)+'</span>':'')+'</span><span style="grid-column:5"></span>'+
-      (g?'<span class="pct" style="grid-column:6"><i style="width:'+Math.min(100,100*m/g)+'%"></i></span><span class="sub" style="grid-column:7">'+trim(Math.round(m*10)/10)+' / '+trim(g)+' min</span>':'<span style="grid-column:6"></span><span class="sub" style="grid-column:7">'+(ok?'done':'not yet')+'</span>')+'</button>'}).join('');
+      '<span class="nm" data-col="nm">'+esc(e.name)+'</span><span class="sch" data-col="sch">'+esc((schedToday(e)?schedDays(e):'Loaded')+(n>1?' · '+k+' of '+n:''))+'</span><span data-col="tech">'+(e.technique?'<span class="tech">'+esc(e.technique)+'</span>':'')+'</span><span style="grid-column:5"></span>'+
+      (g?'<span class="pct" style="grid-column:6"><i style="width:'+Math.min(100,100*m/g)+'%"></i></span><span class="sub" style="grid-column:7">'+trim(Math.round(m*10)/10)+' / '+trim(g)+' min'+un+'</span>':'<span style="grid-column:6"></span><span class="sub" style="grid-column:7">'+(ok?'done':'not yet')+un+'</span>')+'</button>'}).join('');
   placeDueCols(el,cols);
   el.querySelectorAll('.due .grip').forEach(g=>g.onpointerdown=dueDrag);
   el.querySelectorAll('.dueh>span').forEach(h=>h.onpointerdown=dueColDrag);
-  el.querySelectorAll('.due').forEach(b=>b.onclick=async()=>{if(DUEDRAG)return;const id=+b.dataset.id,x=exById(id);
+  el.querySelectorAll('.due').forEach(b=>b.onclick=async ev=>{if(DUEDRAG)return;
+    const u=ev.target.closest('[data-un]');if(u){const L=loadedIds().filter(id=>id!=+u.dataset.un);D.settings.loaded={date:dkey(),ids:L};save();render();return}const id=+b.dataset.id,x=exById(id);
     if(x&&x.trainer){show('trainer');return}   // the Fretboard Trainer keeps its own time
     if(id!=T.ex)await chooseEx(id);if(T.ex==id)countdownToGoal(x)})}
 // drag a heading left or right: the column moves in every row as you go
@@ -1368,7 +1372,7 @@ if(!D.settings.rtSchedOne){D.exercises.forEach(e=>{delete e.poolSched});
 // save once the page has finished loading: save() uses things defined further down (it stopped the page loading)
 if(!D.settings.poolJoined){D.exercises.forEach(e=>{if(e.pool===false)delete e.pool});D.settings.poolJoined=1;setTimeout(save)}
 function exShown(e){if(!e)return false;if(e.trainer)return !e.archived;const R=activeRoutine();return R?inRoutine(e,R):!e.archived&&e.pool!==false}
-function renderPicks(){const n=EXPICK.size;$('#exSelN').textContent=n?n+' selected':'';$('#rtSave').hidden=!n;$('#exEditMany').hidden=n<2;
+function renderPicks(){const n=EXPICK.size;$('#exSelN').textContent=n?n+' selected':'';$('#rtSave').hidden=!n;$('#exEditMany').hidden=n<2;$('#exLoadPrac').hidden=!n;
   $('#rtAdd').hidden=![...EXPICK].some(id=>(exById(id)||{}).pool===false);
   const a=$('#exAll');if(a){const cs=$$('#exTable [data-pick]');a.checked=cs.length>0&&cs.every(c=>c.checked)}}
 function renderRtSel(){const R=activeRoutine();
@@ -1417,6 +1421,11 @@ async function routineFile(ids,name,kind){const plugs=await exPlugins(ids);
   return{fn:name.replace(/[\\/:*?"<>|]+/g,' ').trim()+suffix+'.json',text:JSON.stringify({guitarPracticeRoutine:1,name,made:new Date().toISOString().slice(0,10),exercises:exs,sounds},null,1)}}
 // ---- Edit… for several ticked exercises: each field starts as their shared value, or empty and "mixed"; only the
 // fields you change are set on all of them, the rest stay as each one has it ----
+// Load practice: the ticked exercises join today's list ("Loaded") without changing their schedules; ✕ takes one off
+$('#exLoadPrac').onclick=()=>{const ids=[...EXPICK].filter(id=>{const e=exById(id);return e&&!e.trainer}),L=loadedIds();
+  const add=ids.filter(id=>!L.includes(id)&&!schedToday(exById(id)));
+  if(!add.length){toast(ids.length>1?'They’re already on today’s practice':'It’s already on today’s practice');return}
+  D.settings.loaded={date:dkey(),ids:L.concat(add)};save();EXPICK.clear();render();toast('Loaded '+add.length+' exercise'+(add.length==1?'':'s'),'Practice',()=>show('practice'))};
 $('#exEditMany').onclick=()=>editMany([...EXPICK].map(exById).filter(e=>e&&!e.trainer));
 function editMany(exs){if(exs.length<2)return;
   const same=f=>{const v=exs.map(f),a=JSON.stringify(v[0]);return v.every(x=>JSON.stringify(x)==a)?{v:v[0]}:null};
