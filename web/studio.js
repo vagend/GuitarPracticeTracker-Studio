@@ -7,6 +7,9 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.18', 'Dec 28, 2026', [
+    'Community: Settings › Community opens Studio’s community page, where you can share exercises and routines, ask questions and suggest ideas.'
+  ]],
   ['0.9.17', 'Dec 27, 2026', [
     'Load practice: tick exercises on the Exercises page and click Load practice to add them to today’s practice. Their schedules don’t change; ✕ takes one off.'
   ]],
@@ -540,7 +543,8 @@ window.STUDIO_CHANGES = [
       if (about) {
         var ur = document.createElement('div');
         ur.className = 'row'; ur.style.cssText = 'gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px';
-        ur.innerHTML = '<button id="stUpdBtn">Check for updates</button><button id="stUpdNew" hidden>What\u2019s new in it</button><span class="sub" id="stUpd"></span>';
+        ur.innerHTML = '<button id="stUpdBtn">Check for updates</button><button id="stUpdNew" hidden>What\u2019s new in it</button><button id="stComm" title="Share exercises and routines, ask questions and suggest ideas (opens in your web browser)">Community</button><span class="sub" id="stUpd"></span>';
+        setTimeout(function () { var c = el('stComm'); if (c) c.onclick = function () { send('openCommunity'); }; }, 0);
         var ah2 = about.querySelector('h2');
         about.insertBefore(ur, ah2 ? ah2.nextSibling : about.firstChild);
       }

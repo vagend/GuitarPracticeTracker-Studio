@@ -569,6 +569,7 @@ private:
         else if (action == "exFolderDelete") { deleteExerciseFile (msg); return; }
         else if (action == "showData") appData.revealToUser();
         else if (action == "openSource") juce::URL ("https://github.com/vagend/GuitarPracticeTracker-Studio").launchInDefaultBrowser();
+        else if (action == "openCommunity") juce::URL ("https://github.com/vagend/GuitarPracticeTracker-Studio/discussions").launchInDefaultBrowser();
         else if (action == "autoUpdate") { settings.setValue ("autoUpdateCheck", (bool) msg.getProperty ("on", true)); settings.saveIfNeeded(); }
         else if (action == "update") startUpdate();
         else if (action == "load")

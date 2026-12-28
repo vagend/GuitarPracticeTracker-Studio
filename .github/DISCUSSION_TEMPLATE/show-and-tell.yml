@@ -1,0 +1,56 @@
+title: "[Exercise] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share an exercise or routine. In Studio, use **Share…** or **Save as routine…** on the Exercises page, then attach the file below.
+        Please don't attach tabs of songs you don't own the rights to. For a song, share the exercise without its tab and name the song and bars.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options:
+        - Exercise
+        - Routine
+        - Metronome groove
+    validations:
+      required: true
+  - type: input
+    id: technique
+    attributes:
+      label: Technique
+      placeholder: Alternate picking, legato, sweeps…
+  - type: dropdown
+    id: level
+    attributes:
+      label: Level
+      options:
+        - Beginner
+        - Intermediate
+        - Advanced
+  - type: input
+    id: tempo
+    attributes:
+      label: Start and goal tempo
+      placeholder: 80 → 140 BPM
+  - type: textarea
+    id: about
+    attributes:
+      label: What it's for and how to practice it
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: The file
+      description: Drag the file from Studio here.
+    validations:
+      required: true
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Sharing
+      options:
+        - label: I made this, or it's free to share (no copyrighted tabs or sounds).
+          required: true
