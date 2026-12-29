@@ -35,8 +35,7 @@ After installing, Studio offers new builds itself (Settings → Studio → Check
 - **Tab:** give an exercise a Guitar Pro, MusicXML or Capella file. It opens in its own window. Click a
   bar to play from there; hold S and drag to loop bars, or just a few notes (a chunk). With **Use tab**
   on, the tab sets the goal tempo, the ladder's length and the metronome's time signature. **Hear tab**
-  plays the other tracks (bass, drums, other guitars) as a backing band. To edit a tab without Guitar
-  Pro, use the free [TuxGuitar](https://www.tuxguitar.app).
+  plays the other tracks (bass, drums, other guitars) as a backing band.
 - **Your plugins:** each exercise remembers its plugin and settings, or uses your default plugin.
   Studio plays your guitar through your audio interface (ASIO on Windows); **Mute input** turns the
   input off.
