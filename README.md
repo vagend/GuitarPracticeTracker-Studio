@@ -4,9 +4,9 @@ A desktop practice app for guitar, for Windows and Mac. It times and logs your p
 metronome and tempo ladder, shows tab, tunes, trains the fretboard, and plays your guitar through your
 own amp-sim and effect plugins (VST3, and AudioUnit on Mac).
 
-Studio grew out of [Guitar Practice Tracker](https://github.com/vagend/GuitarPracticeTracker) and is now
-its own project, maintained here separately. Its screens (in `web/`) are shown in a native window built
-with [JUCE](https://juce.com), which does the audio and the plugin hosting.
+Its screens (in `web/`) are shown in a native window built with [JUCE](https://juce.com), which does
+the audio and the plugin hosting. Everything you hear (your guitar, the metronome and the tab) comes out
+your audio interface on one clock, so it all stays in time.
 
 ## Download
 
@@ -22,16 +22,29 @@ After installing, Studio offers new builds itself (Settings → Studio → Check
 ## What it does
 
 - **Practice and log:** pick an exercise, time it with a stopwatch or countdown, and log the minutes,
-  tempo and how it felt. Stats show your progress per exercise and per day.
-- **Metronome:** Basic, Backbeat or your own pattern per exercise, with subdivisions and count-ins.
-  Turn it off per exercise for jamming.
+  tempo and how it felt. The timer stops with a chime when the exercise's time goal is reached. Stats
+  show your progress per exercise and per day.
+- **Schedule:** give exercises days, a time goal and how many times a day. The Practice page lists
+  today's practice in your own order; **Load practice** adds other exercises for today. Group exercises
+  into routines, and edit several exercises at once.
+- **Metronome:** clicks or drum sounds (from the free MuseScore sound bank), or your own samples and
+  sample folders. Build patterns row by row, with subdivisions, triplets and count-ins. Turn it off per
+  exercise for jamming.
 - **Tempo ladder:** steps from 70% up to 110% of your goal and back down to 90%, repeating the exercise
   at each tempo. Stay on a step, skip, or start from any step.
-- **Tab:** give an exercise a Guitar Pro, MusicXML or Capella file, or type one. It opens in its own
-  window; select bars to practice just those. With **Use tab** on, the tab sets the goal tempo, the
-  ladder's length and the metronome's time signature.
-- **Your plugins:** each exercise has an effect slot that remembers its plugin and settings. Studio
-  plays your guitar through your audio interface (ASIO on Windows); **Mute input** turns the input off.
+- **Tab:** give an exercise a Guitar Pro, MusicXML or Capella file. It opens in its own window. Click a
+  bar to play from there; hold S and drag to loop bars, or just a few notes (a chunk). With **Use tab**
+  on, the tab sets the goal tempo, the ladder's length and the metronome's time signature. **Hear tab**
+  plays the other tracks (bass, drums, other guitars) as a backing band. To edit a tab without Guitar
+  Pro, use the free [TuxGuitar](https://www.tuxguitar.app).
+- **Your plugins:** each exercise remembers its plugin and settings, or uses your default plugin.
+  Studio plays your guitar through your audio interface (ASIO on Windows); **Mute input** turns the
+  input off.
+- **Exercise folder:** keep your exercises in a folder of your choice, for example one shared by two
+  computers or by the regular and Test apps.
+- **Community:** share exercises and routines, ask questions and suggest ideas on
+  [Discussions](https://github.com/vagend/GuitarPracticeTracker-Studio/discussions)
+  (Settings → Community).
 - **Tuner and Fretboard Trainer,** both listening through your audio interface.
 - **Color schemes,** including Brass (the default). Every window and list follows the scheme.
 
@@ -48,7 +61,7 @@ New features are tried out on the `test` branch first. Each push there builds **
 Studio Test**, a separate app with its own practice log, exercises and settings that installs next to
 the normal one. It's published as the `test` pre-release, and only the test app updates from it. The
 normal app only ever updates from the latest release, which is built from `main` when a change is
-ready.
+ready. On a Mac, build the Test app yourself with **Build Studio Test (Mac).command**.
 
 ## Building it yourself on a Mac
 
@@ -66,3 +79,5 @@ and share it, and shared changes must stay free under the same license.
 It's built with [JUCE](https://juce.com), used under the AGPLv3. On Windows it includes Steinberg's
 ASIO interface, used under the GPLv3. The VST3 SDK is MIT-licensed. Tab is drawn by
 [alphaTab](https://github.com/CoderLine/alphaTab) (MPL-2.0), included unmodified in `web/vendor/alphatab`.
+Drum, metronome and tab sounds come from the MuseScore General sound bank (MIT), in `web/vendor/soundfont`,
+played with [TinySoundFont](https://github.com/schellingb/TinySoundFont) (MIT).
