@@ -712,15 +712,6 @@ iframe#trFrame{width:100%;border:0;height:900px;display:block;border-radius:10px
     </div>
   </form>
 </dialog>
-<dialog id="dlgTex">
-  <form method="dialog">
-    <h2>Type a tab</h2>
-    <p class="sub" style="margin:0 0 8px">Written in alphaTex: <code>fret.string</code> for each note, <code>:8</code> or <code>:16</code> for note lengths, <code>|</code> between bars.</p>
-    <textarea id="texIn" rows="10" spellcheck="false" style="width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px"></textarea>
-    <div class="sub" id="texErr" style="min-height:20px"></div>
-    <div class="row" style="margin-top:8px"><button value="ok" class="primary">Use this</button><button value="cancel" formnovalidate>Cancel</button></div>
-  </form>
-</dialog>
 
 <div id="tip" hidden></div>
 <div id="toast" hidden></div>
@@ -1898,7 +1889,7 @@ function shortPath(p){return String(p||'').replace(/^\/Users\/[^/]+/,'~').replac
 function renderDxTab(){const t=dxTab;
   $('#dxTabInfo').innerHTML=t?'<b>'+esc(t.kind=='tex'?(t.info.title||'Typed tab'):t.name)+'</b>'+esc(tabDesc(t))+
     (t.path?'<small>'+esc(shortPath(t.path))+' · updates when you save it</small>':t.kind!='tex'?'<small>A copy, not linked to a file. Use Open file… to link one.</small>':''):'No tab';
-  // the same four buttons, always: the ones that don't apply are greyed out
+  // the same three buttons, always: the ones that don't apply are grayed out
   $('#dxTabEdit').disabled=!(t&&t.path&&STUDIO_APP);$('#dxTabDel').disabled=!t}
 let tabPicking=false;
 $('#dxTabFile').onclick=()=>{if(STUDIO_APP){tabPicking=true;studioSend({action:'tabPick'})}else $('#dxTabPick').click()};
@@ -1941,11 +1932,6 @@ $('#dxTabPick').onchange=async e=>{const f=e.target.files[0];e.target.value='';i
   try{t.info=await readTab(t)}catch(x){tell('Studio couldn’t read “'+f.name+'” as a tab. It reads Guitar Pro (.gp, .gp3–.gp5, .gpx), MusicXML (.xml, .musicxml, .mxl) and Capella (.capx) files.');return}
   dxTab=t;renderDxTab()};
 $('#dxTabDel').onclick=()=>{dxTab=null;renderDxTab()};
-const TEX_START='\\title "My exercise"\n\\tempo 120\n:16 5.6 7.6 8.6 5.5 7.5 8.5 5.4 7.4 9.4 5.3 7.3 9.3 6.2 8.2 10.2 7.1 |\n';
-$('#dlgTex').addEventListener('close',async()=>{if($('#dlgTex').returnValue!='ok')return;const text=$('#texIn').value;
-  const t={kind:'tex',name:'',data:text};
-  try{t.info=await readTab(t)}catch(x){$('#texErr').textContent=String(x&&x.message||x).slice(0,200);$('#dlgTex').showModal();return}
-  dxTab=t;renderDxTab()});
 
 // ---------- metronome ----------
 // Division: grid squares per beat. Triplets split the 8th, 16th or 32nd into 3 instead of 2 (3, 6 or 12 per beat).
