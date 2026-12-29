@@ -1797,7 +1797,7 @@ function tabBarStart(){const ex=exById(T.ex);if(!tabOn(ex))return null;const I=e
   const [num,den]=I.ts[b]||[4,4],base=I.tempo||120,t=I.tempos[b]||base;
   // a chunk's count-in: one full bar of the chunk's first bar (clicks only), then the chunk right away
   if(s.cs&&(CURVE.on||CURVE.hold&&CURVE.ex==T.ex)&&CURVE.counting){const sb=den>=8?Math.max(1,Math.round(M.sub/2)):M.sub;
-    return{bar:s.from,beats:num,full:num,b0:0,sub:sb,pat:{},off:null,mult:(t/base)*(den/4),tr:t/base,nlo:-1,nhi:1e12}}
+    return{bar:s.from,beats:num,full:num,b0:0,cur0:s.cs.b||0,sub:sb,pat:{},off:null,mult:(t/base)*(den/4),tr:t/base,nlo:-1,nhi:1e12}}
   // x/8 bars click on every eighth note; the subdivision under each click halves to match
   const sub=den>=8?Math.max(1,Math.round(M.sub/2)):M.sub;
   let pat=M.pat,off=null;
@@ -2277,10 +2277,11 @@ function metPump(){
       // which bar of the pattern: with the ladder, the bar of the repeat (a count-in doesn't count); otherwise the next one
       const PB=patBars();MET.pbar=(CURVE.on||CURVE.hold)&&CURVE.ex==T.ex?(CURVE.counting||CURVE.first?0:((CURVE.bar||1)-1)%PB):((MET.pbar??-1)+1)%PB}
     const B=MET.bar,sub=B?B.sub:M.sub,n=(B?B.beats:M.beats)*sub,i=MET.step%n,o=B?B.off:MET.pbar*n,P=B?B.pat:M.pat,pi=B?i:o+i;const dur=60/(metTempo()*(B?B.mult:1))/sub;
+    // during a count-in the tab cursor already waits where the loop (or chunk) starts, scrolled into view
     const gr=(CURVE.on||CURVE.hold)&&CURVE.counting;
     if(gr||CURVE.on&&CURVE.first){if(gr&&i%sub==0)readyClick(MET.next,i==0)}
     else if(!tabDrums(exById(T.ex)))for(const v of VK(P))if(P[v][pi])voice(v,MET.next);
-    const bi=B&&B.b0&&!gr?B.b0*sub+i:i;MET.q.push({i:bi,gi:o==null?null:o+i,t:MET.next,g:gr,tb:B&&!gr?B.bar:-1,f:B&&!gr?bi/((B.full||B.beats)*sub):i/n,sub,B:!!B,bpm:metTempo()*(B?B.tr:1)});MET.next+=dur;MET.step=(i+1)%n}
+    const bi=B&&B.b0&&!gr?B.b0*sub+i:i;MET.q.push({i:bi,gi:o==null?null:o+i,t:MET.next,g:gr,tb:B?B.bar:-1,f:B?(gr?(B.cur0??B.b0??0)/(B.full||B.beats):bi/((B.full||B.beats)*sub)):i/n,sub,B:!!B,bpm:metTempo()*(B?B.tr:1)});MET.next+=dur;MET.step=(i+1)%n}
   if(MET.eng)engFlush()}
 function metDraw(){
   if(!MET.on)return;const now=MET.eng?engNow()-ENG.lat:actx.currentTime;let cur=null;

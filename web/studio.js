@@ -7,6 +7,9 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.19', 'Dec 29, 2026', [
+    'Tempo ladder with tab: during a count-in, the tab already jumps to where the loop starts, so you can see what’s coming.',
+  ]],
   ['0.9.18', 'Dec 28, 2026', [
     'Community: Settings › Community opens Studio’s community page, where you can share exercises and routines, ask questions and suggest ideas.'
   ]],
