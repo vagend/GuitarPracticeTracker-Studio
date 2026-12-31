@@ -1,5 +1,23 @@
 # Guitar Practice Studio
 
+![Guitar Practice Studio: the free practice app for guitar, on Windows and Mac](docs/images/banner.png)
+
+<p align="center">
+  <a href="https://github.com/vagend/GuitarPracticeTracker-Studio/releases/latest/download/GuitarPracticeStudio-setup.exe"><b>⬇ Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/vagend/GuitarPracticeTracker-Studio/releases/latest/download/GuitarPracticeStudio-mac.dmg"><b>⬇ Download for Mac</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/vagend/GuitarPracticeTracker-Studio/discussions"><b>💬 Community</b></a>
+</p>
+<p align="center">Free, open source, no account and no ads. Your practice log stays on your computer.</p>
+
+![Today's practice, in your order, with a timer that stops at each exercise's goal](docs/images/practice.png)
+
+<table><tr>
+<td width="50%"><img src="docs/images/metronome.png" alt="Metronome with drum patterns and the tempo ladder"><br><sub>Metronome with drum patterns and the tempo ladder</sub></td>
+<td width="50%"><img src="docs/images/tab.png" alt="Tab that plays along, on the metronome's clock"><br><sub>Tab that plays along, on the metronome's clock</sub></td>
+</tr></table>
+
 A desktop practice app for guitar, for Windows and Mac. It times and logs your practice, runs a
 metronome and tempo ladder, shows tab, tunes, trains the fretboard, and plays your guitar through your
 own amp-sim and effect plugins (VST3, and AudioUnit on Mac).

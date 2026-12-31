@@ -21,6 +21,7 @@ on:
       - "Build Studio Test (Mac).command"
       - web/vendor/alphatab.version
       - ".github/DISCUSSION_TEMPLATE/**"
+      - "docs/**"
       - .github/workflows/vendor-alphatab.yml
   workflow_dispatch:   # lets you start a build from the Actions tab
 
