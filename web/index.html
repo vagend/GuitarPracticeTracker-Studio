@@ -2113,9 +2113,9 @@ function engNow(){return ENG.t+(performance.now()-ENG.p)/1000}
 function engReady(){return STUDIO_APP&&ENG.ok&&performance.now()-ENG.seen<1000}
 function useEng(){return MET.on?MET.eng:engReady()}
 function mNow(){return useEng()?engNow():(actx?actx.currentTime:0)}
-// the engine's sounds: 0–7 clicks, drums and count-in, 8 the trainer's wrong-note buzz, then the sample slots (Metronome.h)
+// the engine's sounds: 0–7 clicks, drums and count-in, 8 the trainer's wrong-note sound, then the sample slots (Metronome.h)
 const SND_WRONG=8,SLOT0=9;
-// the Fretboard Trainer (in its frame) plays its wrong-note buzz through Studio's engine, out the audio interface
+// the Fretboard Trainer (in its frame) plays its wrong-note sound through Studio's engine, out the audio interface
 window.studioBuzz=g=>{if(!useEng())return false;engHit(engNow()+.05,SND_WRONG,255,g);engFlush();return true};
 function engHit(t,snd,fb,g,ch){MET.out.push([Math.round(t*1e5)/1e5,snd,fb,Math.round(g*1000)/1000,ch||0])}
 // One instrument, one sound at a time: a new hi-hat hit (open, closed or pedal) cuts off the one still ringing.

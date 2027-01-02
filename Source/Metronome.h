@@ -18,7 +18,7 @@ public:
     enum Sound { drumsP, drumsS, drumsM,      // kick, snare, hi-hat
                  clickP, clickS, clickM,      // high, middle, low click
                  readyAccent, readyBeat,      // the tempo ladder's count-in
-                 wrongNote,                   // the Fretboard Trainer's buzz for a wrong note
+                 wrongNote,                   // the Fretboard Trainer's wrong-note sound
                  userP, userS, userM,         // your own samples for the three main rows; then more
                  numSounds = userP + 64 };    // sample slots (your sounds, the built-in drums, your sound folder)
     static constexpr int numUser = numSounds - userP;
