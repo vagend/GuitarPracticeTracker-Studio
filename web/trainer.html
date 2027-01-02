@@ -113,7 +113,7 @@ table.sp{border-collapse:collapse;width:100%;font-size:14px}table.sp th,table.sp
 <label class="f"><span class="t">Play the requested note</span><select id="tone"><option value="0">Off</option><option value="1">On (Find and Play modes)</option></select></label>
 <label class="f"><span class="t">Tone length: <i id="dv"></i></span><input type="range" id="dur" min="0.5" max="5" step="0.5"></label>
 <label class="f"><span class="t">Accept in Play mode</span><select id="strict"><option value="1">Only notes on my selected strings &amp; frets</option><option value="0">Right note in any octave</option></select></label>
-<label class="f"><span class="t">Wrong-note sound</span><select id="wrong"><option value="0">Off</option><option value="1">On</option></select></label>
+<label class="f"><span class="t">Wrong-note sound</span><select id="wrong"><option value="0">Off</option><option value="1">Uh-oh</option><option value="2">Bonk</option><option value="3">Low beep</option></select></label>
 <label class="f"><span class="t">Speak the requested note</span><select id="speak"><option value="0">Off</option><option value="1">On (Find and Play modes)</option></select></label>
 <label class="f"><span class="t">Voice</span><select id="voice"></select></label>
 <label class="f"><span class="t">Speaking speed: <i id="rv"></i></span><input type="range" id="rate" min="0.6" max="1.5" step="0.1"></label>
@@ -705,10 +705,14 @@ function stopTone(){
 // In Studio it comes from the engine, out your audio interface; elsewhere from the browser.
 function buzz(force){
   if(!force&&!+S.wrong)return;const v=0.9*(+S.toneVol);
-  try{if(window.parent!==window&&window.parent.studioBuzz&&window.parent.studioBuzz(v))return}catch(e){}
+  const k=+S.wrong||1;
+  try{if(window.parent!==window&&window.parent.studioBuzz&&window.parent.studioBuzz(v,k))return}catch(e){}
   try{
-    actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state=='suspended')actx.resume();
-    [[0,330,.12],[.15,247,.17]].forEach(([o,fr,len])=>{const t=actx.currentTime+0.02+o,g=actx.createGain();
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state=='suspended')actx.resume();const t0=actx.currentTime+0.02;
+    if(k==2){const g=actx.createGain(),os=actx.createOscillator();os.frequency.setValueAtTime(380,t0);os.frequency.exponentialRampToValueAtTime(150,t0+0.1);
+      g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.7*v,t0+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t0+0.3);
+      os.connect(g);g.connect(actx.destination);os.start(t0);os.stop(t0+0.32);return}
+    (k==3?[[0,196,.16]]:[[0,330,.12],[.15,247,.17]]).forEach(([o,fr,len])=>{const t=t0+o,g=actx.createGain();
       g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.25*v,t+0.008);g.gain.setValueAtTime(0.25*v,t+len-0.03);g.gain.linearRampToValueAtTime(0,t+len);g.connect(actx.destination);
       const os=actx.createOscillator();os.type='square';os.frequency.value=fr;os.connect(g);os.start(t);os.stop(t+len+0.02)});
   }catch(e){}

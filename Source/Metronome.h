@@ -18,7 +18,7 @@ public:
     enum Sound { drumsP, drumsS, drumsM,      // kick, snare, hi-hat
                  clickP, clickS, clickM,      // high, middle, low click
                  readyAccent, readyBeat,      // the tempo ladder's count-in
-                 wrongNote,                   // the Fretboard Trainer's wrong-note sound
+                 wrongUhOh, wrongBonk, wrongBeep,   // the Fretboard Trainer's wrong-note sounds
                  userP, userS, userM,         // your own samples for the three main rows; then more
                  numSounds = userP + 64 };    // sample slots (your sounds, the built-in drums, your sound folder)
     static constexpr int numUser = numSounds - userP;
@@ -324,26 +324,45 @@ private:
         set (readyAccent, click (2000.0, 1.0, 0.035));
         set (readyBeat, click (1500.0, 1.0, 0.035));
 
-        // a short low "uh-oh" buzz: two falling tones, odd harmonics for a buzzer sound
+        // the Fretboard Trainer's wrong-note sounds
+        const auto buzzer = [] (juce::AudioBuffer<float>& b, double start, double freq, double len, double amp)
         {
-            auto b = blank (0.34);
             auto* d = b.getWritePointer (0);
-            const auto tone = [d, &b] (double start, double freq, double len)
+            for (int i = (int) (start * rate); i < b.getNumSamples() - 1; ++i)
             {
-                for (int i = (int) (start * rate); i < b.getNumSamples() - 1; ++i)
-                {
-                    const double t = i / rate - start;
-                    if (t >= len) break;
-                    const double env = juce::jmin (1.0, t / 0.008, (len - t) / 0.03) * 0.28;
-                    double v = 0.0;
-                    for (int k = 1; k <= 7; k += 2)
-                        v += std::sin (juce::MathConstants<double>::twoPi * freq * k * t) / k;
-                    d[i] += (float) (v * env);
-                }
-            };
-            tone (0.0, 330.0, 0.12);
-            tone (0.15, 247.0, 0.17);
-            set (wrongNote, std::move (b));
+                const double t = i / rate - start;
+                if (t >= len) break;
+                const double env = juce::jmin (1.0, t / 0.008, (len - t) / 0.03) * amp;
+                double v = 0.0;
+                for (int k = 1; k <= 7; k += 2)   // odd harmonics: a buzzer sound
+                    v += std::sin (juce::MathConstants<double>::twoPi * freq * k * t) / k;
+                d[i] += (float) (v * env);
+            }
+        };
+        {   // "uh-oh": two falling tones
+            auto b = blank (0.34);
+            buzzer (b, 0.0, 330.0, 0.12, 0.28);
+            buzzer (b, 0.15, 247.0, 0.17, 0.28);
+            set (wrongUhOh, std::move (b));
+        }
+        {   // bonk: a hollow knock, a low sine that drops in pitch fast, with a wooden overtone
+            auto b = blank (0.3);
+            auto* d = b.getWritePointer (0);
+            double ph = 0.0, ph2 = 0.0;
+            for (int i = 0; i < b.getNumSamples() - 1; ++i)
+            {
+                const double t = i / rate, f = 150.0 + 230.0 * std::exp (-t / 0.025);
+                ph += juce::MathConstants<double>::twoPi * f / rate;
+                ph2 += juce::MathConstants<double>::twoPi * f * 2.76 / rate;
+                d[i] = (float) (0.7 * juce::jmin (1.0, t / 0.002) * std::exp (-t / 0.07) * std::sin (ph)
+                              + 0.18 * juce::jmin (1.0, t / 0.001) * std::exp (-t / 0.02) * std::sin (ph2));
+            }
+            set (wrongBonk, std::move (b));
+        }
+        {   // low beep
+            auto b = blank (0.2);
+            buzzer (b, 0.0, 196.0, 0.16, 0.3);
+            set (wrongBeep, std::move (b));
         }
 
         for (auto& b : builtIn)

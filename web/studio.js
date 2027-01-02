@@ -8,7 +8,7 @@
 
 window.STUDIO_CHANGES = [
   ['0.9.20', 'Jan 2, 2027', [
-    'Fretboard Trainer: Wrong-note sound (in its settings). A short low sound through your audio interface, so you know it’s still waiting without looking at the screen.',
+    'Fretboard Trainer: Wrong-note sound (in its settings): Uh-oh, Bonk or Low beep, through your audio interface, so you know it’s still waiting without looking at the screen.',
   ]],
   ['0.9.19', 'Dec 29, 2026', [
     'Tempo ladder with tab: during a count-in, the tab already jumps to where the loop starts, so you can see what’s coming.',
