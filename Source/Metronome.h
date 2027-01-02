@@ -18,6 +18,7 @@ public:
     enum Sound { drumsP, drumsS, drumsM,      // kick, snare, hi-hat
                  clickP, clickS, clickM,      // high, middle, low click
                  readyAccent, readyBeat,      // the tempo ladder's count-in
+                 wrongNote,                   // the Fretboard Trainer's buzz for a wrong note
                  userP, userS, userM,         // your own samples for the three main rows; then more
                  numSounds = userP + 64 };    // sample slots (your sounds, the built-in drums, your sound folder)
     static constexpr int numUser = numSounds - userP;
@@ -322,6 +323,28 @@ private:
         set (clickM, click (800.0, 0.35, 0.03));
         set (readyAccent, click (2000.0, 1.0, 0.035));
         set (readyBeat, click (1500.0, 1.0, 0.035));
+
+        // a short low "uh-oh" buzz: two falling tones, odd harmonics for a buzzer sound
+        {
+            auto b = blank (0.34);
+            auto* d = b.getWritePointer (0);
+            const auto tone = [d, &b] (double start, double freq, double len)
+            {
+                for (int i = (int) (start * rate); i < b.getNumSamples() - 1; ++i)
+                {
+                    const double t = i / rate - start;
+                    if (t >= len) break;
+                    const double env = juce::jmin (1.0, t / 0.008, (len - t) / 0.03) * 0.28;
+                    double v = 0.0;
+                    for (int k = 1; k <= 7; k += 2)
+                        v += std::sin (juce::MathConstants<double>::twoPi * freq * k * t) / k;
+                    d[i] += (float) (v * env);
+                }
+            };
+            tone (0.0, 330.0, 0.12);
+            tone (0.15, 247.0, 0.17);
+            set (wrongNote, std::move (b));
+        }
 
         for (auto& b : builtIn)
             b.rate = rate;

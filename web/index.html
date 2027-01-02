@@ -1962,7 +1962,7 @@ function dslot(id){if(DSLOT[id]!=null)return DSLOT[id];const used=new Set(Object
   for(const k of pool)if(!used.has(k)){DSLOT[id]=k;return k}
   const need=new Set(neededSnds());for(const [o,k] of Object.entries(DSLOT))if(!need.has(o)){delete DSLOT[o];delete MET.sent[o];DSLOT[id]=k;return k}
   return -1}
-const sndSlot=id=>{if(isOwn(id)||id.startsWith('f:'))return dslot(id);const d=DRUMS.findIndex(x=>x[0]==id);return d<0?-1:8+d};
+const sndSlot=id=>{if(isOwn(id)||id.startsWith('f:'))return dslot(id);const d=DRUMS.findIndex(x=>x[0]==id);return d<0?-1:SLOT0+d};
 const baseName=f=>String(f).replace(/^.*\//,'').replace(/\.[^.]+$/,'');
 // ---- your sound folders (Studio): their sound files are in every row's sound list ----
 const FOLDERS={};   // folder -> its files (paths inside it, with /), once Studio has listed it
@@ -2113,6 +2113,10 @@ function engNow(){return ENG.t+(performance.now()-ENG.p)/1000}
 function engReady(){return STUDIO_APP&&ENG.ok&&performance.now()-ENG.seen<1000}
 function useEng(){return MET.on?MET.eng:engReady()}
 function mNow(){return useEng()?engNow():(actx?actx.currentTime:0)}
+// the engine's sounds: 0–7 clicks, drums and count-in, 8 the trainer's wrong-note buzz, then the sample slots (Metronome.h)
+const SND_WRONG=8,SLOT0=9;
+// the Fretboard Trainer (in its frame) plays its wrong-note buzz through Studio's engine, out the audio interface
+window.studioBuzz=g=>{if(!useEng())return false;engHit(engNow()+.05,SND_WRONG,255,g);engFlush();return true};
 function engHit(t,snd,fb,g,ch){MET.out.push([Math.round(t*1e5)/1e5,snd,fb,Math.round(g*1000)/1000,ch||0])}
 // One instrument, one sound at a time: a new hi-hat hit (open, closed or pedal) cuts off the one still ringing.
 const HATS=new Set(['hhclosed','hhpedal','hhopen','dh']);
@@ -2261,7 +2265,7 @@ function play(id,t,gain){const M=MC(),g=gain??sndVol(id)*(+M.master),b=BUILTIN.f
   if(id=='ds'){f.frequency.value=1200;env(a,f,t,.7,.18).connect(gn);const o=a.createOscillator();o.type='triangle';o.frequency.value=190;env(a,o,t,.4,.1).connect(gn);o.start(t);o.stop(t+.12);n.start(t);n.stop(t+.2)}
   else{f.frequency.value=7000;env(a,f,t,.35,.045).connect(gn);n.start(t);n.stop(t+.06);webChoke('dh',a,t,n,gn)}}
 function xvoice(id,t,g){const sl=sndSlot(id);if(sl<0)return;   // a sound this computer doesn't have: nothing
-  if(useEng()){engHit(t,8+sl,255,g,chokeOf(id));return}   // 255: if it isn't loaded yet, nothing plays (not a stand-in)
+  if(useEng()){engHit(t,SLOT0+sl,255,g,chokeOf(id));return}   // 255: if it isn't loaded yet, nothing plays (not a stand-in)
   const a=actx;if(!a||!SAMP[id])return;const s=a.createBufferSource(),gn=a.createGain();gn.gain.value=g;s.buffer=SAMP[id];s.connect(gn);gn.connect(a.destination);webChoke(id,a,t,s,gn);s.start(t)}
 // ▶: hear one sound now (loading it first if it isn't yet)
 async function audition(id){const a=audio();

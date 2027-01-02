@@ -7,6 +7,9 @@
 // the same as the VERSION in CMakeLists.txt.
 
 window.STUDIO_CHANGES = [
+  ['0.9.20', 'Jan 2, 2027', [
+    'Fretboard Trainer: Buzz when I play a wrong note (in its settings). A short low buzz through your audio interface, so you know it’s still waiting without looking at the screen.',
+  ]],
   ['0.9.19', 'Dec 29, 2026', [
     'Tempo ladder with tab: during a count-in, the tab already jumps to where the loop starts, so you can see what’s coming.',
   ]],

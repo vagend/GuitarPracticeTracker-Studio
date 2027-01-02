@@ -113,6 +113,7 @@ table.sp{border-collapse:collapse;width:100%;font-size:14px}table.sp th,table.sp
 <label class="f"><span class="t">Play the requested note</span><select id="tone"><option value="0">Off</option><option value="1">On (Find and Play modes)</option></select></label>
 <label class="f"><span class="t">Tone length: <i id="dv"></i></span><input type="range" id="dur" min="0.5" max="5" step="0.5"></label>
 <label class="f"><span class="t">Accept in Play mode</span><select id="strict"><option value="1">Only notes on my selected strings &amp; frets</option><option value="0">Right note in any octave</option></select></label>
+<label class="f"><span class="t">Buzz when I play a wrong note</span><select id="wrong"><option value="0">Off</option><option value="1">On</option></select></label>
 <label class="f"><span class="t">Speak the requested note</span><select id="speak"><option value="0">Off</option><option value="1">On (Find and Play modes)</option></select></label>
 <label class="f"><span class="t">Voice</span><select id="voice"></select></label>
 <label class="f"><span class="t">Speaking speed: <i id="rv"></i></span><input type="range" id="rate" min="0.6" max="1.5" step="0.1"></label>
@@ -504,7 +505,7 @@ function navUpd(){const v=$('bnav');let t='',on=false;
 // ---- microphone listening ----
 // ---- settings ----
 const SH=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],FLT=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
-const DEF={devId:'',chan:'mix',boost:1,gate:8,tol:40,hold:4,a4:440,flat:0,tone:0,dur:1.5,strict:1,speak:0,voice:'',rate:1,toneVol:0.7,voiceVol:1,strs:[0,1,2,3,4,5],maxF:12,nf:'15',inst:'g6',tun:'Standard',nkey:'all',tab:'notes',sm:'show',skey:'10',sscale:'0',spos:'0:0',slab:'deg',sfk:'shape',flab:'deg',ckey:'8',cscale:'3',ctype:'3',clab:'deg',cshow:'shape',gmode:'free',gdur:10,say:{A:'ahe',B:'bee',C:'see',D:'dee',E:'e',F:'eff',G:'gee'}};
+const DEF={devId:'',chan:'mix',boost:1,gate:8,tol:40,hold:4,a4:440,flat:0,tone:0,dur:1.5,strict:1,wrong:0,speak:0,voice:'',rate:1,toneVol:0.7,voiceVol:1,strs:[0,1,2,3,4,5],maxF:12,nf:'15',inst:'g6',tun:'Standard',nkey:'all',tab:'notes',sm:'show',skey:'10',sscale:'0',spos:'0:0',slab:'deg',sfk:'shape',flab:'deg',ckey:'8',cscale:'3',ctype:'3',clab:'deg',cshow:'shape',gmode:'free',gdur:10,say:{A:'ahe',B:'bee',C:'see',D:'dee',E:'e',F:'eff',G:'gee'}};
 let GI=null;try{GI=window.parent!==window&&window.parent.studioGuitarInput||null}catch(e){}
 let S=Object.assign({},DEF),FL={},src=null,gainN=null,split=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem('fbset')||'{}'))}catch(e){}
@@ -534,7 +535,7 @@ function saveS(){try{localStorage.setItem('fbset',JSON.stringify(S))}catch(e){}}
 function applyNames(){const a=+S.flat?FLT:SH,b=+S.flat?SH:FLT;N.splice(0,12,...a);FL={};[1,3,6,8,10].forEach(i=>FL[i]=b[i])}
 function syncUI(){
   $('chan').value=S.chan;$('boost').value=S.boost;$('gate').value=S.gate;$('tol').value=S.tol;$('hold').value=S.hold;$('a4').value=S.a4;$('flat').value=String(+S.flat);
-  $('bv').textContent=S.boost+'×';$('gv').textContent=(S.gate/1000).toFixed(3);$('tv').textContent=S.tol;$('hv').textContent=Math.round(S.hold*50)+' ms';$('av').textContent=S.a4;$('tone').value=String(+S.tone);$('dur').value=String(S.dur);$('strict').value=String(+S.strict);$('speak').value=String(+S.speak);$('voice').value=S.voice||'';$('rate').value=String(S.rate);$('toneVol').value=String(S.toneVol);$('voiceVol').value=String(S.voiceVol);$('dv').textContent=S.dur+' s';$('rv').textContent=(+S.rate).toFixed(1)+'×';$('tvv').textContent=Math.round(S.toneVol*100)+'%';$('vvv').textContent=Math.round(S.voiceVol*100)+'%';$('maxf').value=String(maxF);$('nkey').value=String(S.nkey);
+  $('bv').textContent=S.boost+'×';$('gv').textContent=(S.gate/1000).toFixed(3);$('tv').textContent=S.tol;$('hv').textContent=Math.round(S.hold*50)+' ms';$('av').textContent=S.a4;$('tone').value=String(+S.tone);$('dur').value=String(S.dur);$('strict').value=String(+S.strict);$('wrong').value=String(+S.wrong);$('speak').value=String(+S.speak);$('voice').value=S.voice||'';$('rate').value=String(S.rate);$('toneVol').value=String(S.toneVol);$('voiceVol').value=String(S.voiceVol);$('dv').textContent=S.dur+' s';$('rv').textContent=(+S.rate).toFixed(1)+'×';$('tvv').textContent=Math.round(S.toneVol*100)+'%';$('vvv').textContent=Math.round(S.voiceVol*100)+'%';$('maxf').value=String(maxF);$('nkey').value=String(S.nkey);
 }
 function route(){
   if(!src||!gainN||!stream)return;
@@ -644,13 +645,13 @@ function tick(){
   if(stable<S.hold)return;
   const mg=$('msg');
   if(p==q.n&&+S.strict&&!inRange(nr)){
-    mg.textContent='That’s '+nm(p)+(Math.floor(nr/12)-1)+', but it’s outside your selected strings and frets.';mg.className='msg bad';
+    mg.textContent='That’s '+nm(p)+(Math.floor(nr/12)-1)+', but it’s outside your selected strings and frets.';mg.className='msg bad';if(stable==S.hold)buzz();
   }else if(p==q.n){
     locked=true;judge(true,!tried);finish(true);ignorePc=p;
     mg.textContent='Yes — that’s '+nm(q.n)+'!';mg.className='msg ok';
     setTimeout(next,900);
   }else{
-    if(!tried){tried=true;judge(false,true)}
+    if(!tried){tried=true;judge(false,true)}if(stable==S.hold)buzz();
     mg.textContent='That was '+nm(p)+' — keep looking for '+nm(q.n)+'.';mg.className='msg bad';
   }
 }
@@ -699,6 +700,18 @@ let actx=null,toneG=null;
 function stopTone(){
   if(toneG&&actx){try{toneG.gain.cancelScheduledValues(actx.currentTime);toneG.gain.setTargetAtTime(0,actx.currentTime,0.02)}catch(e){}}
   toneG=null;
+}
+// a short low buzz when the guitar plays a wrong note, so you hear it without watching the screen.
+// In Studio it comes from the engine, out your audio interface; elsewhere from the browser.
+function buzz(force){
+  if(!force&&!+S.wrong)return;const v=0.9*(+S.toneVol);
+  try{if(window.parent!==window&&window.parent.studioBuzz&&window.parent.studioBuzz(v))return}catch(e){}
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state=='suspended')actx.resume();
+    [[0,330,.12],[.15,247,.17]].forEach(([o,fr,len])=>{const t=actx.currentTime+0.02+o,g=actx.createGain();
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.25*v,t+0.008);g.gain.setValueAtTime(0.25*v,t+len-0.03);g.gain.linearRampToValueAtTime(0,t+len);g.connect(actx.destination);
+      const os=actx.createOscillator();os.type='square';os.frequency.value=fr;os.connect(g);os.start(t);os.stop(t+len+0.02)});
+  }catch(e){}
 }
 function playTone(force){
   stopTone();
@@ -778,6 +791,7 @@ if(HAS_TTS)speechSynthesis.onvoiceschanged=loadVoices;
 loadVoices();
 function inRange(m){for(const s of active){const f=m-OPENM[s];if(f>=0&&f<=maxF)return true}return false}
 $('strict').onchange=e=>{S.strict=+e.target.value;saveS()};
+$('wrong').onchange=e=>{S.wrong=+e.target.value;saveS();if(S.wrong)buzz(true)};
 $('tone').onchange=e=>{S.tone=+e.target.value;saveS();if(S.tone)playTone(true)};
 addEventListener('keydown',e=>{
   if(e.key.toLowerCase()!='r'||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -1120,7 +1134,7 @@ function sTick(r){
     if(pi>=pseq.length){sLocked=true;say(game||$('spos').value=='w'?'Shape played!':'Shape played — next position coming up.','ok');setTimeout(nextPos,1400)}
     sDraw();
   }else if(nr!=ignorePc){
-    if(!sTried){sTried=true;judge(false,true)}
+    if(!sTried){sTried=true;judge(false,true)}if(stable==S.hold)buzz();
     say('That was '+nmP+' — the next note is '+sName(want)+' on the '+SN[want.s]+' string.','bad');
   }
 }
