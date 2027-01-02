@@ -345,17 +345,15 @@ private:
             buzzer (b, 0.15, 247.0, 0.17, 0.28);
             set (wrongUhOh, std::move (b));
         }
-        {   // bonk: a hollow knock, a low sine that drops in pitch fast, with a wooden overtone
+        {   // bonk: a low tone that drops in pitch fast, clipped into a square-ish wave so it buzzes
             auto b = blank (0.3);
             auto* d = b.getWritePointer (0);
-            double ph = 0.0, ph2 = 0.0;
+            double ph = 0.0;
             for (int i = 0; i < b.getNumSamples() - 1; ++i)
             {
-                const double t = i / rate, f = 150.0 + 230.0 * std::exp (-t / 0.025);
+                const double t = i / rate, f = 130.0 + 200.0 * std::exp (-t / 0.03);
                 ph += juce::MathConstants<double>::twoPi * f / rate;
-                ph2 += juce::MathConstants<double>::twoPi * f * 2.76 / rate;
-                d[i] = (float) (0.7 * juce::jmin (1.0, t / 0.002) * std::exp (-t / 0.07) * std::sin (ph)
-                              + 0.18 * juce::jmin (1.0, t / 0.001) * std::exp (-t / 0.02) * std::sin (ph2));
+                d[i] = (float) (0.42 * juce::jmin (1.0, t / 0.002) * std::exp (-t / 0.08) * std::tanh (4.0 * std::sin (ph)));
             }
             set (wrongBonk, std::move (b));
         }

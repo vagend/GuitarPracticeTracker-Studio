@@ -709,8 +709,8 @@ function buzz(force){
   try{if(window.parent!==window&&window.parent.studioBuzz&&window.parent.studioBuzz(v,k))return}catch(e){}
   try{
     actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state=='suspended')actx.resume();const t0=actx.currentTime+0.02;
-    if(k==2){const g=actx.createGain(),os=actx.createOscillator();os.frequency.setValueAtTime(380,t0);os.frequency.exponentialRampToValueAtTime(150,t0+0.1);
-      g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.7*v,t0+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t0+0.3);
+    if(k==2){const g=actx.createGain(),os=actx.createOscillator();os.type='square';os.frequency.setValueAtTime(330,t0);os.frequency.exponentialRampToValueAtTime(132,t0+0.12);
+      g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.35*v,t0+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t0+0.3);
       os.connect(g);g.connect(actx.destination);os.start(t0);os.stop(t0+0.32);return}
     (k==3?[[0,196,.16]]:[[0,330,.12],[.15,247,.17]]).forEach(([o,fr,len])=>{const t=t0+o,g=actx.createGain();
       g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.25*v,t+0.008);g.gain.setValueAtTime(0.25*v,t+len-0.03);g.gain.linearRampToValueAtTime(0,t+len);g.connect(actx.destination);
